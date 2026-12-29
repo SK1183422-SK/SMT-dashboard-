@@ -1,0 +1,20 @@
+{
+  "name": "smt-dashboard",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "dev": "node cloud/dev.mjs",
+    "build": "node cloud/build.mjs",
+    "test": "node --test roles/test.mjs approval/test.mjs && node cloud/test.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "6.0.0",
+    "@fontsource-variable/manrope": "6.0.0",
+    "miniflare": "5.20261216.0"
+  }
+}

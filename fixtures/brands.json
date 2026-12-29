@@ -1,0 +1,205 @@
+{
+  "day": 946665000000,
+  "brands": {
+    "oak": {
+      "brand": "Oak & Linen",
+      "budget": {
+        "agreed": 5000000,
+        "prepaid": 1280000
+      },
+      "ads": [
+        {
+          "ad": "Handwoven throws",
+          "platform": "Instagram",
+          "status": "Active",
+          "spend": 1580000,
+          "leads": 74,
+          "impressions": 65400
+        },
+        {
+          "ad": "Linen for every room",
+          "platform": "Facebook",
+          "status": "Active",
+          "spend": 920000,
+          "leads": 42,
+          "impressions": 41200
+        },
+        {
+          "ad": "Studio open day",
+          "platform": "Instagram",
+          "status": "Paused",
+          "spend": 350000,
+          "leads": 15,
+          "impressions": 18450
+        },
+        {
+          "ad": "Winter edit",
+          "platform": "Facebook",
+          "status": "In review",
+          "spend": 0,
+          "leads": 0,
+          "impressions": 0
+        }
+      ],
+      "bills": [
+        {
+          "id": "deposit-films",
+          "title": "First installment",
+          "service": "Collection films",
+          "amount": 3000000,
+          "due": "1999-12-30",
+          "receipts": [
+            {
+              "id": "receipt-deposit-films",
+              "amount": 3000000,
+              "date": "1999-12-30"
+            }
+          ]
+        },
+        {
+          "id": "balance-films",
+          "title": "Balance",
+          "service": "Collection films",
+          "amount": 3000000,
+          "due": "2000-01-11",
+          "receipts": []
+        }
+      ],
+      "posts": [
+        {
+          "id": "loom",
+          "brand": "Oak & Linen",
+          "platform": "instagram",
+          "kind": "reel",
+          "revision": 1,
+          "due": 946816200000,
+          "caption": "From handspun thread to a quiet corner of your home. Discover the new handwoven throws.",
+          "title": "Loom to living room",
+          "state": "scheduled",
+          "seq": 1,
+          "history": [],
+          "art": "weave"
+        },
+        {
+          "id": "linen",
+          "brand": "Oak & Linen",
+          "platform": "facebook",
+          "kind": "image",
+          "revision": 1,
+          "due": 946877400000,
+          "caption": "Warm neutrals, natural textures. Find your favourite linen shades in our winter collection.",
+          "title": "The linen edit",
+          "state": "scheduled",
+          "seq": 1,
+          "history": [],
+          "art": "linen"
+        },
+        {
+          "id": "studio",
+          "brand": "Oak & Linen",
+          "platform": "instagram",
+          "kind": "image",
+          "revision": 1,
+          "due": 946981800000,
+          "caption": "Join us at the studio this weekend for a closer look at our latest collection.",
+          "title": "Open studio weekend",
+          "state": "scheduled",
+          "seq": 1,
+          "history": [],
+          "art": "studio"
+        }
+      ]
+    },
+    "drift": {
+      "brand": "Drift Coffee",
+      "budget": {
+        "agreed": 3000000,
+        "prepaid": null
+      },
+      "ads": [
+        {
+          "ad": "Coffee at home",
+          "platform": "Facebook",
+          "status": "Active",
+          "spend": 890000,
+          "leads": 32,
+          "impressions": 42000
+        },
+        {
+          "ad": "First morning brew",
+          "platform": "Instagram",
+          "status": "Active",
+          "spend": 320000,
+          "leads": 19,
+          "impressions": 12320
+        }
+      ],
+      "bills": [
+        {
+          "id": "deposit-site",
+          "title": "First installment",
+          "service": "Subscription page",
+          "amount": 3750000,
+          "due": "1999-12-30",
+          "receipts": [
+            {
+              "id": "receipt-deposit-site",
+              "amount": 3750000,
+              "date": "1999-12-30"
+            }
+          ]
+        },
+        {
+          "id": "balance-site",
+          "title": "Balance",
+          "service": "Subscription page",
+          "amount": 3750000,
+          "due": "2000-01-15",
+          "receipts": []
+        }
+      ],
+      "posts": [
+        {
+          "id": "coffee",
+          "brand": "Drift Coffee",
+          "platform": "instagram",
+          "kind": "reel",
+          "revision": 1,
+          "due": 946809000000,
+          "caption": "Freshly roasted beans, delivered to your door. Try our new house blend.",
+          "title": "First morning brew",
+          "state": "scheduled",
+          "seq": 1,
+          "history": [],
+          "art": "coffee"
+        },
+        {
+          "id": "brew",
+          "brand": "Drift Coffee",
+          "platform": "facebook",
+          "kind": "image",
+          "revision": 1,
+          "due": 946888200000,
+          "caption": "A little more time for a better cup. Discover our slow brewing guide.",
+          "title": "Better coffee at home",
+          "state": "scheduled",
+          "seq": 1,
+          "history": [],
+          "art": "brew"
+        }
+      ]
+    }
+  },
+  "contacts": [
+    {
+      "id": "oak",
+      "email": "meera@example.test",
+      "enabled": true
+    },
+    {
+      "id": "drift",
+      "email": "kabir@example.test",
+      "enabled": true
+    }
+  ]
+}

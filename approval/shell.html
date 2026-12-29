@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en-IN"><head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src data: blob:; img-src data: blob:; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set My Trend · Client portal demo</title>
+<link rel="icon" href="data:,">
+<style>/*STYLES*/</style>
+</head>
+<body>
+<div class="strip"><div class="wrap split">
+  <span><strong>Offline demo</strong> &nbsp; / &nbsp; Fictional data</span>
+  <nav aria-label="Presenter controls">
+    <button data-view="client" class="active">Client portal</button>
+    <button data-view="office">SMT office</button>
+    <button data-view="decision">Manager review</button>
+    <button data-action="reset">Restart demo</button>
+  </nav>
+</div></div>
+<header><div class="wrap split">
+ <div class="identity"><svg viewBox="0 0 40 40" aria-hidden="true" width="38" height="38"><rect width="40" height="40" rx="12" fill="#10463f"/><path d="M9 27L18 18L22 22L31 12M22 12H31V21" stroke="#bcf4cc" stroke-width="3.3" fill="none" stroke-linejoin="round"/></svg><div>Set My Trend<small id="subtitle">Client portal</small></div></div>
+ <div id="who"><button data-action="tour">How to present</button><select id="switch" aria-label="Select a sample brand"><option value="oak">Oak &amp; Linen</option><option value="drift">Drift Coffee</option></select></div>
+</div></header>
+<main class="wrap" id="app"><noscript>Open this file in Chrome or Edge with JavaScript enabled to try the offline demo.</noscript></main>
+<dialog id="detail" aria-labelledby="modal-title"></dialog>
+<div role="status" aria-live="polite" id="notice"></div>
+<footer class="wrap">Sample accounts only. Both roles are available to the presenter. Nothing is sent, published or saved online. Reload to start over.</footer>
+<script>/*ASSETS*/</script>
+<script>/*APP*/</script>
+</body></html>

@@ -1,0 +1,21 @@
+node_modules/
+runtime/
+.wrangler/
+.dev.vars*
+.env*
+*.log
+*.sqlite*
+*.db
+*.map
+*.key
+*.pem
+*.pfx
+*.har
+review-keys*
+*access-hashes*
+Review access*.html
+studio-*.json
+smt-dash/
+smt-local/
+.DS_Store
+Thumbs.db
