@@ -544,3 +544,64 @@ button.focus-row:hover>svg{color:#a63153;transform:translateX(2px)}
  .queue-item{grid-template-columns:minmax(0,1fr) auto}
  .invoice-totals b{font-size:14px}
 }
+
+/* Review planning and company insights */
+.plan-strip,.tool-tabs,.alert-link,.forecast{display:flex;align-items:center;gap:10px}
+.plan-strip{padding:13px 18px;background:#ece9ff;border-radius:17px;margin-bottom:20px;flex-wrap:wrap;color:#40346b}
+.plan-strip>span{flex:1;font-weight:650;font-size:15px}
+.plan-strip button{background:white}
+.tool-tabs{flex-wrap:wrap;margin:0 0 21px}
+.planning{display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+.planning .card{min-width:0}
+.planning .head,.planning .tools{flex-wrap:wrap}
+.planning .head{gap:10px}
+.plan-detail{font-size:14px;line-height:1.55;color:#635f69;margin:8px 0 16px;max-width:85ch}
+.plan-label{display:grid;gap:4px;overflow-wrap:anywhere}
+.plan-label small{font-size:12px;line-height:1.4}
+.load-grid,.lead-alerts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(285px,100%),1fr));gap:15px}
+.member-load,.lead-alert{padding:18px;background:#f7f6f4;border-radius:16px;min-width:0}
+.member-load .line,.lead-alert .line{flex-wrap:wrap;gap:8px}
+.hours-track{height:8px;background:#e8e4df;border-radius:6px;overflow:hidden;margin:20px 0 15px}
+.hours-track div{height:100%;border-radius:6px}
+.alert-link{width:100%;margin-top:10px;padding:10px 0 0;border-top:1px solid #e1deda;text-align:left;justify-content:space-between;font-size:14px;overflow-wrap:anywhere}
+.alert-link:hover,.pin-view summary,.plan-days summary{color:#5748a3}
+.alert-link svg{flex:none}
+.pin-view,.plan-days{margin-top:14px}
+.pin-view summary,.plan-days summary{cursor:pointer;font-weight:650;font-size:14px}
+.pin-view div{position:relative;width:fit-content;margin:10px auto}
+.pin-view video,.pin-view img{display:block;max-width:100%;max-height:320px;border-radius:10px}
+.pin-view i{position:absolute;transform:translate(-50%,-50%);width:18px;height:18px;border-radius:50%;background:#eb1b48;border:3px solid white;box-shadow:0 0 0 5px #ea275348}
+.forecast{height:132px;align-items:stretch;gap:4px;background:linear-gradient(transparent calc(var(--axis) - 1px),#e2dfde calc(var(--axis) - 1px) var(--axis),transparent var(--axis))}
+.forecast-day{flex:1;position:relative}
+.forecast-day i{position:absolute;display:block;width:100%;border-radius:4px;background:#8378bd}
+.forecast-day:hover i{filter:brightness(.75)}
+.forecast-label{font-size:13px;color:#655f68;gap:9px;text-align:center;margin-top:5px}
+@media(min-width:1031px) and (max-width:1440px){
+ header .wrap{display:flex}
+ nav button{font-size:13px;padding-inline:9px;gap:6px}
+}
+@media(min-width:851px) and (max-width:1180px){
+ nav button{padding-inline:8px}
+ nav button svg{display:none}
+}
+@media(min-width:621px) and (max-width:850px){
+ nav button{flex-direction:column;padding:7px 4px;flex:1;border-radius:12px;font-size:12px}
+}
+@media(max-width:680px){
+ .plan-strip>span{flex-basis:80%}
+ .plan-strip button{flex:1;font-size:11px;padding-inline:4px}
+ .tool-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+ .tool-tabs button{font-size:13px;padding:9px 3px}
+ .planning .tools{gap:6px}
+ .planning td .plan-label{justify-items:end}
+ .planning .head h2{font-size:18px}
+ .forecast-label{font-size:11px}
+}
+@media(max-width:540px){
+ nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+ nav button{flex-direction:row;font-size:11px;gap:4px;padding:8px 0}
+ nav button svg{width:13px}
+ nav button:last-child{grid-column:span 2;background:#39373e}
+ nav button.selected:last-child{background:#fff;color:#1f1e21}
+}
+@media(max-width:395px){nav button svg{display:none}}

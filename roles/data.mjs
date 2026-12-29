@@ -1,5 +1,6 @@
 import {randomUUID} from 'node:crypto'
 import {milestones,pacing,priorities,receivables,watchlist} from './insights.mjs'
+import {managerTools,founderTools,editPlan} from './planning.mjs'
 const day=86400000
 export const date=(offset=0)=>new Date(Date.now()+19800000+offset*day).toISOString().slice(0,10)
 const names={marketing:'Marketing',tech:'Tech'}
@@ -97,7 +98,8 @@ export function overview(snapshot,extra,role){
   shared.milestones=milestones(w.engagements,clients,today)
   if(role==='manager'){
     for(const c of clients)c.pace=pacing(c,today)
-    return {...shared,queue:priorities(shared)}
+    const queue=priorities(shared)
+    return {...shared,queue,plan:managerTools(shared,extra,queue)}
   }
   const invoices=receivables(w,today)
   const payments=w.receipts.map(r=>{
@@ -113,7 +115,7 @@ export function overview(snapshot,extra,role){
     if(m>=extra.started)history.push({month:m,income:sum(payments.filter(p=>p.date.startsWith(m)),'amount'),spend:sum(extra.expenses.filter(p=>p.date.startsWith(m)),'amount')})
   }
   return {...shared,history:history.slice(-6),payments,expenses:extra.expenses,categories,income,spend,
-    invoices,watchlist:watchlist(shared,invoices),outstanding:sum(invoices,'balance')}
+    invoices,watchlist:watchlist(shared,invoices),outstanding:sum(invoices,'balance'),plan:founderTools(shared,extra,invoices,payments)}
 }
 
 export async function change(api,extra,role,input,notify){
@@ -121,6 +123,7 @@ export async function change(api,extra,role,input,notify){
     check(input.version===(extra.revision??extra.version),'The dashboard changed. Close and reopen this form.')
     const snapshot=api.snapshot(),view=overview(snapshot,extra,role),w=snapshot.tables
     const {op}=input
+    if(editPlan(view,extra,role,input)){notify();return}
     if(role==='founder'){
       if(op==='request'){
         const c=view.clients.find(c=>c.id===input.brand)
@@ -133,7 +136,7 @@ export async function change(api,extra,role,input,notify){
         check(resource,'This client needs a project deliverable first.')
         const id=randomUUID(),owner=leaders[c.team]
         const title=('Founder request · '+(post?.title||message)).slice(0,116)
-        const request={id,client:c.id,message,created:date(),post:post?.id,postTitle:post?.title,revision:post?.revision}
+        const request={id,client:c.id,message,created:date(),post:post?.id,postTitle:post?.title,revision:post?.revision,retention:!!input.retention}
         // Keep internal request text out of the client-facing post and discussion.
         await api.prepare([
           ['INSERT INTO tasks VALUES(?,?,?,?,?,NULL,0)',id,resource.id,title,owner,input.due],
@@ -162,7 +165,13 @@ export async function change(api,extra,role,input,notify){
     check(c,'Select an active client.')
     if(['invoice','paid','create','revise','budget','ad'].includes(op)){
       if(op==='invoice')check(valid(input.due)&&input.due>=date()&&c.enabled,'Choose an invited client and a current or future due date.')
-      await api.applyAction({...input,version:c.version},true)
+      if(op==='revise'){
+        const key='post-'+c.id+'-'+input.id
+        const prior=extra.planning.deadlines[key]
+        delete extra.planning.deadlines[key]
+        try{await api.applyAction({...input,version:c.version},true)}
+        catch(e){if(prior)extra.planning.deadlines[key]=prior;throw e}
+      }else await api.applyAction({...input,version:c.version},true)
       return
     }
     const team=view.teams.find(t=>t.id===(op==='assign'?input.team:c.team))
@@ -182,6 +191,8 @@ export async function change(api,extra,role,input,notify){
     check(!input.id||t&&t.client===c.id,'Task unavailable.')
     check(!t?.post,'Reply to the client request to complete this task.')
     const id=t?.id||randomUUID(),done=Number(input.stage==='Done'),title=line(input.title,120)
+    const hours=Number(input.estimate??extra.planning.estimates['task-'+id]??extra.planning.estimates[id]??2)
+    check(Number.isFinite(hours)&&hours>=0&&hours<=1000&&Number.isInteger(hours*4),'Enter a valid number of hours.')
     const request=extra.founderRequests?.find(r=>r.id===id)
     const reply=request&&input.reply?.trim()?line(input.reply,800):null
     check(valid(input.due)&&['To do','In progress','Blocked','Done'].includes(input.stage),'Choose a due date and status.')
@@ -191,6 +202,7 @@ export async function change(api,extra,role,input,notify){
       ['INSERT INTO tasks VALUES(?,?,?,?,?,NULL,?)',id,resource.id,title,input.owner,input.due,done]
     await api.prepare([stmt,['INSERT INTO activity(client,actor,detail) VALUES(?,?,?)',c.id,'Manager',title+' · '+input.stage]],records=>{
       if(reply)request.reply=reply
+      extra.planning.estimates['task-'+id]=hours
       extra.stages[id]=input.stage
       if(done)extra.completed[id]=t?.doneOn||date()
       else delete extra.completed[id]

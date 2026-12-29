@@ -51,7 +51,7 @@ export function receivables(w,today){
     const project=w.engagements.find(e=>e.id===i.engagement)
     const client=w.clients.find(c=>c.id===project?.client)
     const delta=days(i.due,today)
-    return [{client:client?.id,name:client?.name||'Archived client',title:i.title,project:project?.title,
+    return [{id:i.id,client:client?.id,name:client?.name||'Archived client',title:i.title,project:project?.title,
       due:i.due,balance,days:delta,bucket:delta<0?'late':delta<=7?'soon':'later'}]
   }).sort(byDate)
 }

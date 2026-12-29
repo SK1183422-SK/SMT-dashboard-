@@ -65,12 +65,22 @@ export class Studio extends DurableObject {
    api.observe(id=>this.notify(id))
    if(!saved)this.notify()
  }
+ // dispatch serializes actions. Write each audit entry with its successful state change.
+ async audited(actor,op,brand,apply){
+   this.pendingAudit=[actor,op,brands.includes(brand)?brand:null]
+   try{return await apply()}finally{this.pendingAudit=null}
+ }
  notify(id){
    const extra=this.extra
    if(id)extra.visits.push({client:id,at:Date.now()})
+   if(!id&&this.pendingAudit){
+     logPlanAction(extra,...this.pendingAudit)
+     this.pendingAudit=null
+   }
    extra.version++
    if(!id)extra.revision=extra.version
    const {state}=this.api.snapshot()
+   adSnapshot(state,extra)
    for(const task of state.tasks)if(task.done)extra.completed[task.id]??=date()
    this.db.exec('INSERT OR REPLACE INTO studio_state (id,state,extra) VALUES(1,?,?)',JSON.stringify(state),JSON.stringify(extra))
  }
@@ -106,7 +116,7 @@ export class Studio extends DurableObject {
      if(!(await this.validate(header,id)))continue
      if(roles.includes(id))return true
      await this.load()
-     if(this.api.snapshot().state.brands[id]?.posts.some(p=>!['published','draft'].includes(p.state)&&['.webm','.png'].some(ext=>'/preview/'+p.art+ext===path)))return true
+     if(this.api.snapshot().state.brands[id]?.posts.some(p=>!['published','draft'].includes(p.state)&&[p,...(p.versions||[])].some(v=>['.webm','.png'].some(ext=>'/preview/'+v.art+ext===path))))return true
    }
    return false
  }
@@ -124,15 +134,17 @@ export class Studio extends DurableObject {
      const user=await this.api.action({op:'login',...challenge,preview:preview?'founder':true})
      this.clients.set(key,user.session)
    }
-   const {op,id:post,version,message}=input
-   const result=await this.api.action({op,id:post,version,message,session:this.clients.get(key)})
+   const {op,id:post,version,message,mark}=input
+   const apply=()=>this.api.action({op,id:post,version,message,mark,session:this.clients.get(key)})
+   const result=op==='view'?await apply():await this.audited('client',op,id,apply)
    if(op==='view'){
      const media={}
-     for(const p of result.posts)for(const ext of ['.png','.webm']){
+     for(const p of result.posts.flatMap(p=>[p,...(p.versions||[])]))for(const ext of ['.png','.webm']){
        const file=p.art+ext,path='/preview/'+file
        if(Object.hasOwn(manifest,path))media[file]=path
      }
      result.media=media
+     result.tools=clientTools(this.extra,result)
    }
    return json(result)
  }
@@ -158,12 +170,13 @@ export class Studio extends DurableObject {
    }else{
      if(!input&&!op)return html(staffHtml.replaceAll('__ROLE__',id))
      if(!input&&op==='view'){
-       if(u.searchParams.get('v')===String(this.extra.version)&&u.searchParams.get('day')===date())return json({unchanged:true})
+       const minute=Math.floor(Date.now()/60000)
+       if(u.searchParams.get('v')===String(this.extra.version)&&u.searchParams.get('day')===date()&&u.searchParams.get('minute')===String(minute))return json({unchanged:true})
        const links={client:'/'+id+'/preview',manager:'/manager/',founder:'/founder/'}
-       return json({...overview(this.api.snapshot(),this.extra,id),links})
+       return json({...overview(this.api.snapshot(),this.extra,id),links,minute})
      }
      if(input&&op==='change'){
-       await change(this.api,this.extra,id,input,()=>this.notify())
+       await this.audited(id,input.op,input.brand,()=>change(this.api,this.extra,id,input,()=>this.notify()))
        return json({ok:true})
      }
    }

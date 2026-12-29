@@ -70,7 +70,7 @@ const sqlText={schema:read('fixtures/schema.sql'),sample:read('fixtures/sample.s
 const scriptsData=JSON.stringify({staffHtml,portalHtml,manifest,scripts})
 const fixture=examples().fixture
 if(!fixture.contacts.every(c=>c.email.endsWith('@example.test')))throw Error('Unexpected fixture')
-const functions=['approval/model.mjs','workspace.mjs','roles/insights.mjs','roles/data.mjs'].map(path=>read(path)
+const functions=['approval/model.mjs','workspace.mjs','roles/insights.mjs','roles/planning.mjs','roles/data.mjs'].map(path=>read(path)
   .replace(/^import .*$/gm,'').replace(/^export /gm,'')).join('\n')
 const bundle=[
  'const {staffHtml,portalHtml,manifest,scripts}='+scriptsData+';',

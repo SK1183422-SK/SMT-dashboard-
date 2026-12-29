@@ -105,10 +105,22 @@ export function createDemo(seed) {
       must(!staff,'Client feedback only.');ensurePost()
       must(['scheduled','approved','review'].includes(post.state),'This post is already on hold.')
       const msg=clean(input.message)
+      let mark
+      if(input.mark){
+        const {time,x,y}=input.mark
+        if(post.kind==='reel'){
+          must(Number.isFinite(time)&&time>=0&&time<=3600,'Choose a valid point in the Reel.')
+          mark={time:Math.round(time*10)/10}
+        }else{
+          must([x,y].every(n=>Number.isFinite(n)&&n>=0&&n<=1),'Choose a point inside the image.')
+          mark={x,y}
+        }
+      }
       post.state='changes'
       db.tasks.unshift({id:uid(),post:post.id,client:id,deliverable:id==='oak'?(post.id==='loom'?'weave':'linen'):id==='drift'?'coffee':null,
         title:'Client feedback · '+post.title+' · '+msg.slice(0,90),owner:'nina',due:iso(post.due),depends:null,done:0})
       record(post,'Changes requested',msg)
+      if(mark)post.history.at(-1).mark=mark
     }else if(op==='approve'){
       must(!staff,'Client approval only.');ensurePost()
       must(post.state==='review'&&post.due>now,'Ask SMT for a new revision or a future time.')
@@ -131,6 +143,8 @@ export function createDemo(seed) {
       }else if(op==='revise'){
         ensurePost()
         const update=schedule(),msg=clean(input.message)
+        const {art,caption,kind,platform,due,revision}=post
+        post.versions=[...(post.versions||[]),{art,caption,kind,platform,due,revision}]
         Object.assign(post,update);post.revision++;post.state='review'
         for(const task of db.tasks)if(task.post===post.id)task.done=1
         record(post,'Revision sent',msg)

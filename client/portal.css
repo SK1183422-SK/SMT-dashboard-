@@ -433,3 +433,34 @@ dialog::backdrop{background:#0f0d12ba;backdrop-filter:blur(7px)}
  .replay,#entry{display:none!important}
   .welcome .topline span:not(.typed):after{display:none}
 }
+
+.review-reminders,.monthly-panel{margin:18px 0}
+.review-entry{display:flex;align-items:center;width:100%;gap:12px;text-align:left;border-top:1px solid var(--line);padding:15px 0}
+.review-entry>span:first-child{display:grid;gap:4px;margin-right:auto}
+.review-entry:hover b,.monthly-panel a{color:#7549a9}
+.reminder-chip{background:#ffe7e8;color:#96283b;border-radius:12px;padding:6px 10px;font-size:12px;font-weight:600}
+.monthly-panel p,.compare-review p{font-size:14px;line-height:1.55;margin:9px 0;overflow-wrap:anywhere}
+.monthly-panel .row,.mark-tools .row,.invoice-files{flex-wrap:wrap;gap:8px}
+.monthly-panel a{display:inline-block;margin:6px 12px 0 0;font-weight:650}
+.report-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:20px 0}
+.report-metrics>div{display:grid;gap:6px;padding:16px;border-radius:14px;background:#f7f5f2}
+.report-metrics b{font-size:clamp(16px,2vw,24px)}
+.version-media{position:relative;display:grid;place-items:center;max-width:100%;width:fit-content;min-width:0;margin:auto}
+.creative .version-media :is(img,video){width:auto;height:auto;max-width:100%;object-fit:contain}
+img[data-pin]{cursor:crosshair}
+.image-pin{position:absolute;transform:translate(-50%,-50%);width:20px;height:20px;background:#e61c4b;border:3px solid white;box-shadow:0 0 0 5px #ea275348,0 0 10px #13080777;border-radius:50%;pointer-events:none}
+.mark-tools{margin:14px 0;display:grid;gap:9px}
+.mark-tools .row{font-size:12px}
+.mark-tools button[hidden]{display:none}
+.compare-review{margin:16px 0;background:#f6f4f1;border-radius:13px;padding:12px}
+.compare-review summary{cursor:pointer;font-size:14px;font-weight:650}
+.compare-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px;font-size:13px}
+.compare-grid img,.compare-grid video{max-width:100%;border-radius:8px;display:block}
+.compare-grid .version-media{margin:10px auto}
+@media(max-width:680px){
+ .report-metrics{grid-template-columns:1fr;gap:6px}
+ .report-metrics>div{padding:12px}
+ .review-entry{gap:5px;font-size:13px}
+ .reminder-chip{max-width:45%}
+ .creative .version-media :is(img,video){max-height:34dvh}
+}

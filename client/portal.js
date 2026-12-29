@@ -106,12 +106,13 @@ async function refresh(force=false){
  try{
    const next=await request({op:'view',session})
    if(n!==seq)return
-   if(!force&&data?.version===next.version)return
+   if(!force&&data?.version===next.version&&data?.tools?.stamp===next.tools?.stamp)return
    if(!force&&dialog.open){
      if(data?.version!==next.version&&$('#detail .sync'))$('#detail .sync').textContent='Updated by SMT. Reopen the preview before submitting.'
      return
    }
    data=next;render(!hasSignedIn);hasSignedIn=true
+     if(!opened)followPostLink()
  }catch(e){
    if(n!==seq)return
    if(e.message.includes('active demo account')){login('Access ended. Sign in with an active invitation.');return}
@@ -129,7 +130,7 @@ function header(){
     <button type="button" data-act="account" aria-label="Account menu" aria-expanded="false" aria-controls="menu"><span class="avatar">${h(who[0]||'C')}</span>${icon('down',15)}</button>
     <div id="menu" hidden><strong>${h(data.brand)}</strong><small>${h(data.email)}</small>
       ${action('replay',icon('replay')+'Replay intro','replay')}
-      ${action('report',icon('download')+'Monthly report')}
+      ${action('monthly',icon('download')+'Monthly PDF')}
       ${!embed&&!founderPreview?action('logout',icon('exit')+'Switch contact'):''}</div>
   </div></div></header>`
 }
@@ -173,7 +174,7 @@ function hero(){
     <div class="topline">${icon('burst',19)} <span>${hello}</span></div>
     <h1>${h(data.brand)}<span>.</span></h1>
     <p>${!founderPreview&&waiting.length&&!review.length?action('nav:2',sub+icon('out',15),'follow-request'):sub}</p>
-    <div class="ctas">${action(review.length?'post:'+review[0].id:'nav:1',(review.length?'Review revision':'View calendar')+icon('go',17),'primary')}${action('report',icon('download',17)+' Monthly report','soft')}</div>
+    <div class="ctas">${action(review.length?'post:'+review[0].id:'nav:1',(review.length?'Review revision':'View calendar')+icon('go',17),'primary')}${action('monthly',icon('download',17)+' Monthly PDF','soft')}</div>
    </div>
    ${pile.length?`<div class="gallery-stage" aria-label="Featured campaign previews">
     <div class="fan" data-count="${pile.length}">${pile.map((p,i)=>action('post:'+p.id,art(p)+`<span class="movie-icon">${icon(p.kind==='reel'?'play':'picture',16)}</span><span class="stamp">${pretty(p.due)}</span>`,'shot','aria-label="Open '+h(p.title)+'" style="--pos:'+(i-(pile.length-1)/2)+';--abs:'+Math.abs(i-(pile.length-1)/2)+';--order:'+i+'"')).join('')}</div>
@@ -215,7 +216,7 @@ function breakdown(overview=false){
  <div class="row between prepaid"><span>${icon('wallet',17)} Prepaid funds</span><b>${money(data.budget.prepaid)}</b></div></section>`
 }
 function overview(){
- return figures()+`<div class="split">${upcoming()}${breakdown(true)}</div>`
+ return figures()+reminderList()+`<div class="split">${upcoming()}${breakdown(true)}</div>`
 }
 function filters(choices){
  return `<div class="filters">${choices.map(x=>action('filter:'+x,x,filter===x?'chosen':'','aria-pressed="'+(filter===x)+'"')).join('')}</div>`
@@ -238,7 +239,7 @@ function calendar(){
 }
 function requests(){
  const list=posts().filter(p=>p.history.length).sort((a,b)=>b.history.at(-1).at-a.history.at(-1).at)
- return (founderPreview?heading('Client requests','Read the feedback shared with SMT.'):heading('My requests','Track your feedback and review the latest version.'))+
+ return (founderPreview?heading('Client requests','Read the feedback shared with SMT.'):heading('My requests','Track your feedback and review the latest version.'))+reminderList()+
  `<div class="thread-list">${list.map(p=>`<article class="surface thread">${art(p)}<div>
   <div class="row between"><h3>${h(p.title)}</h3>${status(p)}</div>
   <small>${platform(p)} · Version ${p.revision} · ${fmt(p.history.at(-1).at)}</small>
@@ -249,7 +250,7 @@ function requests(){
 function ads(){
  const {budget,rate,spend,active}=stats(),results=data.ads.filter(a=>filter==='All'||a.status===filter)
  const total=sum(data.ads,'impressions')
- return heading('Ads &amp; spend',showDate(Date.now(),{month:'long',year:'numeric'})+' · Sample results in INR',action('report',icon('download')+'Download monthly report','dark'))+figures()+
+ return heading('Ads &amp; spend',showDate(Date.now(),{month:'long',year:'numeric'})+' · Sample results in INR',action('report',icon('download')+'Export CSV','dark'))+figures()+summaryPanel()+
  `<div class="split ads-layout">${breakdown()}
  <section class="surface block budget">${space('Budget used',badge(rate+'%','neutral'))}
  <strong class="big-number">${money(spend)} <small>of ${money(budget)}</small></strong>
@@ -273,7 +274,9 @@ function billing(){
  <div><h3>${h(b.service)}</h3><small>${h(b.title)} · Due ${dueDate(b.due)}</small></div>
  ${badge(!balance?'Paid':balance===b.amount?'Payment due':'Partly paid',balance?'changes':'approved')}
  <div class="amount"><b>${money(b.amount)}</b><small>${money(balance)} outstanding</small></div></div>
- <div class="row invoice-files">${action('doc:'+b.id,icon('download',16)+'Download invoice','outline')}
+ <div class="row invoice-files">
+ ${action('pdfbill:'+b.id,icon('download',16)+'Invoice PDF','soft-light')}
+ ${b.receipts.map((r,i)=>action('pdfreceipt:'+b.id+':'+i,icon('download',16)+'Receipt PDF · '+money(r.amount),'soft-light')).join('')}${action('doc:'+b.id,icon('download',16)+'Invoice HTML','outline')}
  ${b.receipts.map((r,i)=>action('receipt:'+b.id+':'+i,icon('download',16)+'Receipt · '+money(r.amount),'soft-light','title="Received '+dueDate(r.date)+'"')).join('')}</div>
  </article>`
  }).join('')||empty('Your invoices will appear here once issued.')}</section>`
@@ -282,21 +285,24 @@ function openPost(id){
  const p=data.posts.find(p=>p.id===id)
  if(!p)return
  opened=p.id
- const img=assets[p.art+'.png']
+ pendingMark=null
  dialog.innerHTML=`<div class="modal-wrap">
- <div class="creative">${p.kind==='reel'?`<video aria-label="${h(p.title)} Reel" controls playsinline preload="metadata" poster="${img}" src="${assets[p.art+'.webm']}"></video>`:`<img src="${img}" alt="${h(p.title)} artwork">`}</div>
+ <div class="creative">${versionMedia(p,true)}</div>
  <article class="discussion">
  <div class="row between">${status(p)}${circle('close','close','Close preview')}</div>
  <h2 id="modal-title">${h(p.title)}</h2>
  <small class="info">${social(p)} ${platform(p)} · ${fmt(p.due)} · v${p.revision}</small>
  <p class="caption">${h(p.caption)}</p>
- ${p.history.map(m=>`<div class="message"><b>${h(m.event)}</b><small>${h(m.actor)} · v${m.revision} · ${fmt(m.at)}</small><p>${h(m.body)}</p></div>`).join('')}
+ ${compareVersions(p)}
+ ${p.history.map(m=>`<div class="message"><b>${h(m.event)}</b><small>${h(m.actor)} · v${m.revision} · ${fmt(m.at)}${markLabel(m.mark)}</small><p>${h(m.body)}</p></div>`).join('')}
+ ${markTools(p)}
  ${founderPreview?'<div class="hold">Read-only preview. To raise an internal request, select this post on the founder’s Clients tab.</div>':p.state==='changes'?'<div class="hold">SMT has your feedback. Publishing is on hold until you approve a revision.</div>':`<form id="feedback"><label>Your feedback for SMT<textarea name="message" placeholder="Suggest a change to the caption, creative or time…" required maxlength="800"></textarea></label>
  <div class="row">${p.state==='review'?action('approve',icon('check',17)+'Approve revision','primary'):''}<button type="submit" class="${p.state==='review'?'outline':'primary'}">Request changes ${icon('go',17)}</button></div></form>`}
  <div class="sync error" role="alert"></div></article></div>`
  dialog.showModal()
 }
 function closePost(){
+ if(location.hash.startsWith('#post/'))history.replaceState(null,'',location.pathname+location.search)
  dialog.close();dialog.innerHTML='';opened=''
 }
 function render(animate=false){
@@ -353,7 +359,7 @@ async function save(op,message){
  const buttons=dialog.querySelectorAll('button')
  buttons.forEach(b=>b.disabled=true)
  try{
-   await request({op,session,message,id:opened,version:data.version})
+   await request({op,session,message,id:opened,version:data.version,mark:op==='feedback'?pendingMark:null})
    closePost();section=2;filter='All';day=''
    await refresh(true)
    say(op==='approve'?'Revision approved. Back on schedule.':'Change requested. Publishing is on hold.')
@@ -391,6 +397,9 @@ document.addEventListener('click',async e=>{
     case 'approve':await save('approve');break
     case 'logout':await request({op:'logout',session});login();break
     case 'report':downloadReport();break
+    case 'monthly':case 'pdfbill':case 'pdfreceipt':await makeClientPDF(op,v,i);break
+    case 'markTime':case 'clearMark':case 'centrePin':updateMark(op);break
+    case 'reminder':location.hash='post/'+encodeURIComponent(v);if(!opened)followPostLink();break
     case 'receipt':case 'doc':downloadBill(v,i);break
     case 'replay':playIntro(true);break
    }

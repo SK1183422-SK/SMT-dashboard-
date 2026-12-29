@@ -1,6 +1,6 @@
 'use strict'
 const role=document.documentElement.dataset.role, manager=role==='manager'
-const pages=manager?['Overview','Workboard','Clients','Meta ads','Billing','Priorities']:['Overview','Finances','Managers','Portal usage','Clients','Outlook']
+const pages=manager?['Overview','Workboard','Clients','Meta ads','Billing','Priorities','Planning']:['Overview','Finances','Managers','Portal usage','Clients','Outlook','Insights']
 const routes=pages.map(name=>name.toLowerCase().replaceAll(' ','-'))
 const currentRoute=()=>Math.max(0,routes.indexOf(location.hash.slice(1)))
 const stages=['To do','In progress','Blocked','Done']
@@ -49,7 +49,7 @@ const balance=b=>b.amount-sum(b.receipts,'amount')
 const changes=()=>clients().flatMap(c=>c.posts.filter(p=>p.state==='changes').map(p=>({...p,client:c.id})))
 const showToast=message=>{clearTimeout(timer);el('#toast').textContent=message;timer=setTimeout(()=>el('#toast').textContent='',3800)}
 function mast(){
- const titles=manager?['overview','board','people','ads','bill','clock']:['overview','money','people','eye','board','ads']
+ const titles=manager?['overview','board','people','ads','bill','clock','cal']:['overview','money','people','eye','board','ads','cal']
  const items=pages.map((s,i)=>btn('nav:'+i,ic(titles[i])+s,i===page?'selected':'')).join('')
  const {links}=state
  return `<header><div class="wrap line">
@@ -64,7 +64,9 @@ function heading(){
  const clientPage=pages[page]==='Clients'
  const title=page===0?(manager?'Team overview':'Company overview'):pages[page]==='Managers'?'Manager reports':pages[page]
  let tools=''
- if(page===5){
+ if(page===6){
+   tools=manager?teamSelect()+btn('tool:logTime',ic('clock')+' Log time','primary'):btn('request',ic('plus')+' Raise request','primary')
+ }else if(page===5){
    tools=manager?teamSelect()+btn('task',ic('plus')+' New task','primary'):btn('export',ic('download')+' Export CSV','outline')+btn('request',ic('plus')+' Raise request','primary')
  }else if(clientPage){
    tools=teamSelect()+(manager?btn('assign',ic('assign')+' Assign client','primary'):btn('request',ic('plus')+' Raise request','primary'))
@@ -237,11 +239,11 @@ function finance(){
 
 
 function render(animate=true){
- const content=(manager?[teamSummary,workboard,accounts,campaigns,billing,prioritiesPage]:[founder,finance,managerReports,()=>activity(true),accounts,outlookPage])[page]()
+ const content=(manager?[teamSummary,workboard,accounts,campaigns,billing,prioritiesPage,toolPage]:[founder,finance,managerReports,()=>activity(true),accounts,outlookPage,toolPage])[page]()
  const focus=document.activeElement?.dataset.cmd
  const selected=document.activeElement?.tagName==='SELECT'&&document.activeElement.id
  document.title=(manager?'Manager':'Founder')+' · '+pages[page]+' | SetMyTrend'
- el('#app').innerHTML=mast()+`<main id="work" class="wrap ${animate?'enter':''}">${heading()}${content}</main><footer class="line wrap"><span>SetMyTrend · ${manager?'Manager':'Founder'}</span><span>Sample data · INR · IST</span></footer>`
+ el('#app').innerHTML=mast()+`<main id="work" class="wrap ${animate?'enter':''}">${heading()}${page===0?planStrip():''}${content}</main><footer class="line wrap"><span>SetMyTrend · ${manager?'Manager':'Founder'}</span><span>Sample data · INR · IST</span></footer>`
  if(focus&&!animate)Array.from(document.querySelectorAll('[data-cmd]')).find(b=>b.dataset.cmd===focus)?.focus({preventScroll:true})
  if(selected&&!animate)document.getElementById(selected)?.focus({preventScroll:true})
  el('nav .selected')?.setAttribute('aria-current','page')
@@ -251,7 +253,7 @@ async function refresh(force=false){
  const choosing=CSS.supports('selector(select:open)')&&el('select:open')
  if(pending||!force&&(modal.open||document.hidden||el('#menu')?.hidden===false||choosing))return
  const prev=state?.version
- const res=await fetch(force?'/view':'/view?v='+(prev||0)+'&day='+state?.today)
+ const res=await fetch(force?'/view':'/view?v='+(prev||0)+'&day='+state?.today+'&minute='+state?.minute)
  if(!res.ok)throw Error('Could not refresh the dashboard.')
  const next=await res.json()
  if(next.unchanged||!force&&(modal.open||next.version<state?.version))return
@@ -290,7 +292,7 @@ function inspectPost(id,postId){
  <div class="line note"><span>${h(c.name)} · ${h(p.platform)} · ${when(p.due)} IST</span>${postStatus(p)}</div>
  <div id="creative" class="post-art">${preview(p.art)}</div>
  <p class="copy">${h(p.caption)}</p>
- ${p.history.map(m=>`<div class="message"><b>${h(m.event)} · v${m.revision}</b><p>${h(m.body)}</p></div>`).join('')}
+ ${p.history.map(m=>`<div class="message"><b>${h(m.event)} · v${m.revision}</b><p>${h(m.body)}</p>${markedMedia(p,m)}</div>`).join('')}
  <div class="tools">${btn('close','Close','outline')}${btn('request:'+id+':'+p.id,'Request changes','primary')}</div>`
  modal.showModal()
 }
@@ -323,7 +325,7 @@ function openForm(op,id,i){
    warn='Internal to SMT. This creates a task for the manager and leaves the client’s schedule unchanged.'
    send='Send request'
  }else if(op==='assign'){
-   fields=clientOptions(c)+field('Team',select('team',state.teams.map(t=>[t.id,t.name]),c.team))+field('Account owner',select('owner',ownerOptions(c.team),c.person))
+   fields=clientOptions(c)+field('Team',select('team',state.teams.map(t=>[t.id,t.name]),c.team))+field('Account owner',select('owner',ownerOptions(c.team),c.person))+'<div id="projection" class="message full" aria-live="polite"></div>'
    warn='Open tasks move to this owner. Completed work keeps its original credit.'
    send='Assign client'
  }else if(op==='task'){
@@ -331,7 +333,8 @@ function openForm(op,id,i){
    fields=field('Task name',input('title',task?.title,'text','maxlength="120" placeholder="What needs to be done?"'),true)+
      (task?`<p class="note full">${h(c.name)} · ${unit(c.team).name}</p>`:clientOptions(c))+
      field('Assigned to',select('owner',ownerOptions(c.team),task?.owner||c.person))+field('Due date',dateInput(task?.due||state.today))+
-     field('Status',select('stage',stages.map(s=>[s,s]),task?.stage),true)
+     field('Estimated hours',input('estimate',state.queue.find(r=>r.id===task?.id&&task)?.estimate??2,'number','min="0" step=".25" max="1000"'))+
+     field('Status',select('stage',stages.map(s=>[s,s]),task?.stage))
    send=task?'Save task':'Create task'
    const request=task&&state.requests.find(r=>r.id===task.id)
    if(request){
@@ -357,7 +360,7 @@ function openForm(op,id,i){
    const due=new Date(Math.max(post?.due||0,Date.now()+86400000)+19800000).toISOString().slice(0,16)
    const art=post?.art||films(c.id)[0][0]
    fields=`<div class="full"><b>${h(c.name)} · ${h(post?.title||'New post')}</b>
-     ${post?post.history.map(msg=>`<div class="message"><b>${h(msg.event)} · v${msg.revision}</b><p>${h(msg.body)}</p></div>`).join(''):''}</div>
+     ${post?post.history.map(msg=>`<div class="message"><b>${h(msg.event)} · v${msg.revision}</b><p>${h(msg.body)}</p>${markedMedia(post,msg)}</div>`).join(''):''}</div>
      <div id="creative" class="full">${preview(art)}</div>`+
      (!post?field('Post title',input('title','','text','maxlength="90"'),true):'')+
      field('Channel',select('platform',[['instagram','Instagram'],['facebook','Facebook']],post?.platform))+
@@ -386,6 +389,7 @@ function openForm(op,id,i){
    send='Save expense';warn='Enter company costs only. Client ad budgets are tracked separately.'
  }
  modal.innerHTML=`<div class="line"><h2 id="title">${title}</h2>${btn('close',ic('close',20),'arrow','Close')}</div><form data-kind="${op}"><div class="fields">${fields}</div><p class="note">${warn}</p><div role="alert" class="error"></div><div class="tools">${more}${btn('close','Cancel','outline')}<button type="submit" class="primary">${send}</button></div></form>`
+ if(op==='assign')updateProjection()
  if(!modal.open)modal.showModal()
  else {modal.scrollTop=0;modal.querySelector('textarea')?.focus({preventScroll:true})}
 }
@@ -436,6 +440,7 @@ document.addEventListener('change',e=>{
    if(el('#post'))el('#post').innerHTML=opts(requestOptions(c))
    if(el('#recipient'))el('#recipient').textContent=recipient(c)
  }
+ if(['owner','brand','team'].includes(id))updateProjection()
 })
 function download(){
  const rows=page===5&&!manager?outlookRows():manager?[['Client','Team','Campaign','Platform','Status','Impressions','Leads','Spend INR'],
@@ -461,6 +466,15 @@ document.addEventListener('click',e=>{
  if(!b)return
  const [op,id,index]=b.dataset.cmd.split(':')
  if(op==='nav')go(+id)
+ else if(op==='toolTab'){
+   planningTab=+id
+   if(page===6)render(false);else go(6)
+ }
+ else if(op==='tool')toolForm(id,index)
+ else if(op==='followClient')followClient(id)
+ else if(op==='checkReady')save({op,id,version:state.revision})
+ else if(op==='discard'){b.dataset.cmd='discardYes:'+id+':'+index;b.textContent='Confirm removal'}
+ else if(op==='discardYes')save({op:id==='time'?'deleteTime':'removePlan',list:id,id:index,version:state.revision})
  else if(op==='signal')jumpToSignal(id)
  else if(op==='plan')planFollowUp(id,index)
  else if(op==='owner')jumpToSignal(filter==='owner-'+id?'All':'owner-'+id)

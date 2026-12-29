@@ -10,6 +10,16 @@ The Client, Manager and Founder dashboards share one workspace. Reviewers can fo
 
 The project uses fictional data. Publishing, advertising, billing and payments are simulated. There is no connection to a live Meta account or a production database.
 
+## Review the new features
+
+- **Client → Overview** shows reminders for the signed-in brand. Select a reminder to open the post. Pause a Reel and mark the current time or tap an image, then submit feedback. After the manager revises the post, open **Compare versions**. The history starts with the first version saved by this release.
+- **Client → Ads & spend** includes a monthly PDF with spend, impressions, leads, the previous period, recommendations and links. The first comparison uses a labelled sample. Subsequent comparisons use the last saved snapshot from the previous month when available. Managers supply the recommendations and live URLs under **Planning → Client reports**. Without a note the portal labels its suggestion. **Billing** offers invoice and receipt PDFs.
+- **Manager → Planning** provides response deadlines, team lead notifications, weekly capacity, time entries and a publishing queue. The assignment form projects open hours through the next six days plus today. Blocked and overdue tasks stay escalated until the work is updated. Managers can assign and resolve incidents. The demo also flags elapsed schedules and missing creative references.
+- **Founder → Insights** projects cash for today and the next 29 days. Set the opening balance, expected payment dates and planned expenses. Overdue balances need a new expected date. Contribution equals collected fees minus direct allocations and recorded hours at current staff rates. Sample rates default to ₹500 per hour. Client media costs are excluded. Planned expenses and client cost allocations are separate from the expense ledger.
+- **Founder → Insights → Retention** tracks account events and real review sign-ins by month. Create a dated, private follow-up for the team lead. Client previews remain read-only. **Launch checks** tracks manual review and shows recent actions by role.
+
+Reminders and alerts appear in the app. The review uses sample creatives, editable sample ad results and a shared key per role or brand. The checklist does not activate individual accounts, MFA, email delivery, Meta publishing, automatic ad imports or payment services. The PDF documents are for review only.
+
 ## Run locally
 
 Use Node.js 24 and pnpm 11. From the repository root, run
