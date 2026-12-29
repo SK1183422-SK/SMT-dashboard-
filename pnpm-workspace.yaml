@@ -1,0 +1,3 @@
+# Miniflare uses the platform binary installed by the locked optional dependency.
+allowBuilds:
+  workerd: false
