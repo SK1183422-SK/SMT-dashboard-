@@ -129,7 +129,6 @@ function header(){
   <div class="user"><span class="mode">${founderPreview?'View only':'Demo'}</span>
     <button type="button" data-act="account" aria-label="Account menu" aria-expanded="false" aria-controls="menu"><span class="avatar">${h(who[0]||'C')}</span>${icon('down',15)}</button>
     <div id="menu" hidden><strong>${h(data.brand)}</strong><small>${h(data.email)}</small>
-      ${window.smtMotionButton?.()||''}
       ${action('replay',icon('replay')+'Replay intro','replay')}
       ${action('monthly',icon('download')+'Monthly PDF')}
       ${!embed&&!founderPreview?action('logout',icon('exit')+'Switch contact'):''}</div>
@@ -194,7 +193,7 @@ function upcoming(){
  ${list.map(p=>action('post:'+p.id,`<span class="thumb">${art(p)}${social(p)}</span><span class="content-name"><strong>${h(p.title)}</strong><small>${platform(p)} ${p.kind==='reel'?'Reel':'post'} · ${fmt(p.due)}</small></span>${status(p)}${icon('next',17)}`,'queue-item')).join('')||empty('SMT has no upcoming posts for your brand.')}</section>`
 }
 function channels(){
- const palette=['#c84a8f','#196ee4','#19a4a0'],{spend}=stats()
+ const palette=['#ef7989','#35333c','#b3a5cf'],{spend}=stats()
  return ['Instagram','Facebook','Other'].map((name,i)=>{
     const total=sum(data.ads.filter(a=>a.platform===name),'spend')
     return {name,total,percent:spend?total/spend*100:0,color:palette[i]}

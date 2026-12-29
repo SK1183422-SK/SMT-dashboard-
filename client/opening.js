@@ -2,7 +2,7 @@ const minimal=matchMedia('(prefers-reduced-motion: reduce)')
 const entry=document.getElementById('entry')
 let endIntro,typer
 function typeLine(el,copy,delay=0){
-  if(!el||minimal.matches||document.documentElement.dataset.still||!window.Typed)return
+  if(!el||minimal.matches||!window.Typed)return
   if(typer){
     const previous=typer.el,original=previous.dataset.original
     typer.destroy()
@@ -15,7 +15,7 @@ function typeLine(el,copy,delay=0){
   typer=new Typed(el,{strings:[copy],typeSpeed:32,startDelay:delay,showCursor:false,contentType:'null',onComplete:()=>el.classList.remove('typing')})
 }
 function playIntro(replay=false){
-  if(minimal.matches||document.documentElement.dataset.still)return
+  if(minimal.matches)return
   clearTimeout(endIntro)
   entry.hidden=false
   document.getElementById('shell').inert=true
@@ -59,7 +59,7 @@ function makeStrip(){
   })
   const clip=document.createElement('video')
   clip.muted=true;clip.playsInline=true;clip.loop=true;clip.preload='none'
-  let motion=!minimal.matches&&!document.documentElement.dataset.still,drag=false,start=0,last=0,speed=0,x=0,clock=0,raf,paint=-1,hover=false,ended=false
+  let motion=!minimal.matches,drag=false,start=0,last=0,speed=0,x=0,clock=0,raf,paint=-1,hover=false,ended=false
   const control=document.getElementById('pause-film')
   const toggle=()=>{
     if(motion){

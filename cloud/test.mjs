@@ -10,19 +10,9 @@ try{
    return r.headers.get('set-cookie').split(';')[0]
  }
  const get=async(...args)=>{const r=await visit(...args);if(!r.ok)throw Error(args[0]+' '+r.status+' '+(await r.text()).slice(0,120));return r.json()}
- for(const asset of ['/glass.js','/glass.css','/media/water.png']){
-   const r=await visit(asset)
-   assert.equal(r.status,200)
-   assert.match(r.headers.get('content-type'),asset.endsWith('.js')?/javascript/:asset.endsWith('.css')?/css/:/image\/png/)
- }
  assert.equal((await visit('/manager/view')).status,401)
  assert.equal((await visit('/enter','',{key:'x'.repeat(32)})).status,403)
  const m=await login('manager'),f=await login('founder'),o=await login('oak')
- for(const [path,user] of [['/',null],['/manager/',m],['/founder/',f],['/client/oak/',o]]){
-   const page=await (await visit(path,user||'')).text()
-   assert.ok(page.includes('src="/glass.js"')&&page.includes('href="/glass.css"')&&page.includes('id="tide"'))
- }
- console.log('PASS · shared glass theme and local assets on sign-in and all three dashboards')
  assert.equal((await visit('/founder/view',m)).status,401)
  assert.equal((await visit('/manager/view',o)).status,401)
  assert.equal((await visit('/client/drift/client-action',o,{op:'view'})).status,401)

@@ -2,7 +2,6 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {join,dirname,extname} from 'node:path'
 import {root} from '../paths.mjs'
-import {sea} from '../liquid/sea.mjs'
 export const out=join(root,'runtime','cloud')
 export const assets=join(out,'assets')
 export const read=f=>readFileSync(join(root,f),'utf8')
@@ -18,9 +17,6 @@ function asset(path,src){
  manifest[path]={hash:createHash('sha256').update(raw).update(extname(path)).digest('hex').slice(0,32),size:raw.length,type}
 }
 function file(path,src){asset(path,readFileSync(join(root,src)))}
-asset('/media/water.png',sea())
-file('/glass.css','liquid/glass.css')
-file('/glass.js','liquid/glass.js')
 const media='node_modules/@fontsource-variable/'
 file('/media/dm.woff2',media+'dm-sans/files/dm-sans-latin-wght-normal.woff2')
 file('/media/manrope.woff2',media+'manrope/files/manrope-latin-wght-normal.woff2')

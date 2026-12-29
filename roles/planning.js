@@ -12,7 +12,7 @@ const available=(est,cap)=>est>cap?tag((est-cap)+' h over','s2'):tag((cap-est)+'
 function planStrip(){
  const p=state.plan
  const open=manager?p.issues.filter(x=>!x.resolved).length:0
- const title=manager?p.escalations+' escalation'+(p.escalations===1?'':'s')+' · '+open+' publishing alert'+(open===1?'':'s'):'30-day forecast · '+money(p.cash.closing)+' projected closing cash'
+ const title=manager?p.escalations+' escalations · '+open+' publishing alerts':'30-day forecast · '+money(p.cash.closing)+' projected closing cash'
  return `<div class="plan-strip">${ic(manager?'clock':'money',19)}<span>${title}</span>${btn('toolTab:0',(manager?'Review deadlines':'Cash forecast')+ic('up',14),'outline mini')}${btn('toolTab:'+(manager?2:1),(manager?'Publishing':'Client profitability')+ic('up',14),'outline mini')}</div>`
 }
 function toolPage(){

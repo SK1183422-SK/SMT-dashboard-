@@ -50,15 +50,13 @@ const changes=()=>clients().flatMap(c=>c.posts.filter(p=>p.state==='changes').ma
 const showToast=message=>{clearTimeout(timer);el('#toast').textContent=message;timer=setTimeout(()=>el('#toast').textContent='',3800)}
 function mast(){
  const titles=manager?['overview','board','people','ads','bill','clock','cal']:['overview','money','people','eye','board','ads','cal']
- const dock=manager?[0,1,2,6]:[0,1,4,6]
- if(!dock.includes(page))dock[3]=page
- const items=pages.map((s,i)=>btn('nav:'+i,ic(titles[i])+s,((i===page?'selected ':'')+(dock.includes(i)?'dock-page':'extra-page')))).join('')
+ const items=pages.map((s,i)=>btn('nav:'+i,ic(titles[i])+s,i===page?'selected':'')).join('')
  const {links}=state
  return `<header><div class="wrap line">
    <div class="logo"><img src="/media/smt.svg" alt="SetMyTrend"><span>${manager?'Manager':'Founder'}</span></div>
-   <nav aria-label="Dashboard">${items}<button type="button" aria-expanded="false" class="more-pages"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>More</button></nav><div class="profile"><span class="demo">DEMO</span>
+   <nav>${items}</nav><div class="profile"><span class="demo">DEMO</span>
    <button id="switch" type="button" data-cmd="switch" aria-expanded="false" aria-label="Switch demo dashboard">${avatar(manager?'Nina Roy':'Aarav Mehta',role)}${ic('down',15)}</button>
-   <div id="menu" hidden><b>Review account</b>${window.smtMotionButton?.()||''}
+   <div id="menu" hidden><b>Demo dashboards</b>
    ${['client','manager','founder','office'].map((r,i)=>`<a href="${links[r]}" ${r===role?'aria-current="page"':'target="_blank" rel="noreferrer"'}>${['Client sign-in','Manager','Founder','Duplicate SMT office'][i]} ${ic(r===role?'check':'up',14)}</a>`).join('')}</div>
    </div></div></header>`
 }
