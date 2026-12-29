@@ -1,5 +1,9 @@
 'use strict'
 const role=document.documentElement.dataset.role, manager=role==='manager'
+const showcaseMode=document.documentElement.dataset.showcase
+const publicView=showcaseMode==='view'
+const previewPath=showcaseMode?'/demo/preview/':'/preview/'
+const editPublicLink=()=>`<a href="/demo/edit/${role}/">Edit public demo ${ic('up',14)}</a>`
 const pages=manager?['Overview','Workboard','Clients','Meta ads','Billing','Priorities','Planning']:['Overview','Finances','Managers','Portal usage','Clients','Outlook','Insights']
 const routes=pages.map(name=>name.toLowerCase().replaceAll(' ','-'))
 const currentRoute=()=>Math.max(0,routes.indexOf(location.hash.slice(1)))
@@ -28,7 +32,17 @@ const paths={
  brand:'M12 2v20M2 12h20M5 5l14 14M19 5 5 19'
 }
 function ic(k,size=17){return `<svg width="${size}" height="${size}" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[k]}"/></svg>`}
-const btn=(action,html,cls='plain',label='')=>`<button type="button" class="${cls}" data-cmd="${h(action)}" ${label?'aria-label="'+h(label)+'"':''}>${html}</button>`
+function btn(action,html,cls='plain',label=''){
+ if(publicView){
+   const [op,id]=action.split(':')
+   if(op==='revise')action=action.replace('revise:','inspect:')
+   if(['plan','assign','request','paid','create','invoice','followClient','discard','checkReady','remove'].includes(op)||
+     (['task','ad','expense'].includes(op)&&!id)||
+     (op==='tool'&&['logTime','direct','outcome','planned'].includes(id)))return ''
+   if(op==='toggle')return `<span class="${cls}">${html}</span>`
+ }
+ return `<button type="button" class="${cls}" data-cmd="${h(action)}" ${label?'aria-label="'+h(label)+'"':''}>${html}</button>`
+}
 const empty=s=>`<p class="empty">${h(s)}</p>`
 const initials=s=>s.split(' ').filter(n=>n!=='&').map(x=>x[0]).slice(0,2).join('')
 const avatar=(name,key)=>`<span class="avatar ${h(key)}">${h(initials(name))}</span>`
@@ -115,7 +129,7 @@ function requests(){
  <small>${h(r.postTitle||'General request')} · Due ${pretty(r.due)}</small>
  <p>${h(r.message)}</p>${btn('task:'+r.id,'Update request '+ic('up',14),'link')}</div>`).join(''),'','requests'):''
  return '<div class="inbox">'+internal+block('Client requests <span class="count">'+rows.length+'</span>',rows.map(p=>`<div class="request">
- <div class="left"><span class="thumb ${p.art}" style="background-image:url(/preview/${p.art}.png)"></span><div class="detail"><b>${h(find(p.client).name)}</b><small>${h(p.title)}</small></div></div>
+ <div class="left"><span class="thumb ${p.art}" style="background-image:url(${previewPath}${p.art}.png)"></span><div class="detail"><b>${h(find(p.client).name)}</b><small>${h(p.title)}</small></div></div>
  <p>“${h(p.history.at(-1)?.body)}”</p>
  ${btn('revise:'+p.client+':'+p.id,'Review request '+ic('up',14),'link')}</div>`).join('')||empty('All client requests have been addressed.'),'','requests')+'</div>'
 }
@@ -394,9 +408,10 @@ function openForm(op,id,i){
  else {modal.scrollTop=0;modal.querySelector('textarea')?.focus({preventScroll:true})}
 }
 function preview(key){
- return ['weave','coffee'].includes(key)?`<video controls preload="metadata" playsinline poster="/preview/${key}.png" src="/preview/${key}.webm"></video>`:`<img alt="Selected artwork" src="/preview/${key}.png">`
+ return ['weave','coffee'].includes(key)?`<video controls preload="metadata" playsinline poster="${previewPath}${key}.png" src="${previewPath}${key}.webm"></video>`:`<img alt="Selected artwork" src="${previewPath}${key}.png">`
 }
 async function save(payload){
+ if(publicView)return
  if(pending)return
  pending=true
  if(modal.open)modal.querySelectorAll('button').forEach(b=>b.disabled=true)
@@ -492,6 +507,16 @@ document.addEventListener('click',e=>{
  else if(op==='remove'){b.textContent='Confirm removal';b.dataset.cmd='confirm'}
  else if(op==='confirm')save({op:'remove',version:currentVersion,id:currentItem})
  else if(Object.hasOwn(modalNames,op))openForm(op,id,index)
+ if(showcaseMode==='edit'&&modal.open&&modal.querySelector('form')){
+   const note=modal.querySelector('form .note')
+   if(['request','task'].includes(modal.querySelector('form').dataset.kind))note.textContent=''
+   if(!modal.querySelector('.public-warning'))modal.querySelector('form').insertAdjacentHTML('afterbegin','<p class="public-warning">Public demo · Use sample data only. Anyone with the link can see your changes.</p>')
+ }
+ if(publicView&&modal.open&&modal.querySelector('form')){
+   modal.querySelectorAll('input,textarea,select,button[type="submit"]').forEach(control=>control.disabled=true)
+   modal.querySelector('form .note').textContent='View only. These sample details are managed by SMT.'
+   modal.querySelector('button[data-cmd="close"]')?.focus()
+ }
 })
 async function poll(){
  if(document.hidden)return

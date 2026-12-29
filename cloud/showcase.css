@@ -1,0 +1,25 @@
+#demoBar{display:flex;position:relative;z-index:15;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px 24px;background:#fbe2e4;color:#371f27;padding:8px 16px;font:14px/1.3 DM,Arial,sans-serif;border-bottom:1px solid #af4a5824}
+#demoBar strong{font-weight:680}
+.public-warning{padding:12px 15px;background:#ffedcf;border-radius:12px;font-size:14px;color:#593901}
+[data-showcase=view] .pagehead>.tools:empty{display:none}
+#demoBar.editing{background:#ffeac4;color:#533500}
+#demoBar .demoLinks{display:flex;gap:2px;background:#fffc;border-radius:100px;padding:3px}
+#demoBar a,#demoBar summary{display:block;text-decoration:none;font-size:14px;font-weight:630;padding:9px 17px;color:#311922;border-radius:100px;cursor:pointer}
+#demoBar a[aria-current],#demoBar a:hover,#demoBar summary:hover{background:#1d1b1f;color:white}
+#demoBar details{position:relative}
+#demoBar summary{background:#fff9}
+#demoBar summary::after{content:'⌄';padding-left:10px}
+#demoBar details>div{position:absolute;right:0;top:calc(100% + 6px);background:#fff;width:188px;padding:8px;border-radius:20px;box-shadow:0 12px 36px #28161f29}
+#demoBar :is(a,summary):focus-visible{outline:3px solid #a63551;outline-offset:2px}
+[data-showcase=view] button:disabled{opacity:.62;cursor:default}
+[data-showcase=view] dialog form button[type=submit],[data-showcase=view] dialog form .danger{display:none}
+[data-showcase=view] dialog form :disabled{opacity:1;color:#343239}
+[data-showcase=view] .profile{display:none}
+[data-showcase=view] #menu [data-cmd=logout]{display:none}
+@media(max-width:700px){
+ #demoBar{font-size:12px;padding:8px;gap:5px 12px}
+ #demoBar .demoLinks{order:3;flex-basis:100%;max-width:420px}
+ #demoBar a{flex:1;text-align:center;padding:10px 6px;font-size:13px}
+ #demoBar summary{font-size:12px;padding:9px 10px}
+ #demoBar details a{text-align:left;padding-left:14px}
+}

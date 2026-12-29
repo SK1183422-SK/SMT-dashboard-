@@ -110,6 +110,33 @@ export class Studio extends DurableObject {
    const hash=toHex(await sha(token))
    if(this.db.exec('SELECT 1 FROM studio_sessions WHERE token=? AND audience=? AND expires>?',hash,id,Date.now()).toArray().length)return hash
  }
+ async canEditDemo(header,role){
+   return roles.includes(role)&&!!(await this.validate(header,role))
+ }
+ async showcaseView(role,brand,probe){
+   return this.ctx.blockConcurrencyWhile(async()=>{
+     await this.load()
+     if(role==='client')return this.clientAction(brand,true,{op:'view'},true)
+     if(!roles.includes(role))return error('Unavailable.',403)
+     const minute=Math.floor(Date.now()/60000)
+     if(probe.version===String(this.extra.version)&&probe.day===date()&&probe.minute===String(minute))return json({unchanged:true})
+     const links={client:'/demo/client',manager:'/demo/manager/',founder:'/demo/founder/'}
+     return json({...overview(this.api.snapshot(),this.extra,role),links,minute})
+   })
+ }
+ async showcaseEdit(role,input){
+   return this.ctx.blockConcurrencyWhile(async()=>{
+     if(!roles.includes(role))return error('Unavailable.',403)
+     await this.load()
+     try{
+       await this.audited(role,input.op,input.brand,()=>change(this.api,this.extra,role,input,()=>this.notify()))
+       return json({ok:true})
+     }catch(e){
+       if(/SQLITE|SQL error|constraint failed|internal error/i.test(e.message))return error('Demo storage is temporarily unavailable.',503)
+       return error(e.message)
+     }
+   })
+ }
  async canSeeMedia(header,path){
    // The only preview files are the sample creatives for the selected brand.
    for(const id of validIds){
@@ -120,7 +147,7 @@ export class Studio extends DurableObject {
    }
    return false
  }
- async clientAction(id,preview,input){
+ async clientAction(id,preview,input,showcase=false){
    // Never accept a browser-supplied identity, login ticket or preview mode.
    if(!brands.includes(id)||!['view','feedback','approve'].includes(input.op))return error('Unavailable.',403)
    if(preview&&input.op!=='view')return error('This preview is read-only.',403)
@@ -141,7 +168,7 @@ export class Studio extends DurableObject {
      const media={}
      for(const p of result.posts.flatMap(p=>[p,...(p.versions||[])]))for(const ext of ['.png','.webm']){
        const file=p.art+ext,path='/preview/'+file
-       if(Object.hasOwn(manifest,path))media[file]=path
+       if(Object.hasOwn(manifest,path))media[file]=(showcase?'/demo':'')+path
      }
      result.media=media
      result.tools=clientTools(this.extra,result)
@@ -221,6 +248,7 @@ async function handle(request,env){
      return env.ASSETS.fetch(request)
    }
  }
+ if(path==='/demo'||path.startsWith('/demo/'))return showcase(request,env,u,header,data)
  return studio.dispatch(request.url,header,data)
 }
 export default {async fetch(req,env){

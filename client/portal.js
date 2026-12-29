@@ -167,14 +167,14 @@ function figures(){
 function hero(){
  const items=posts(),review=items.filter(p=>p.state==='review'),waiting=items.filter(p=>p.state==='changes')
  const who=titleize(data.email.split(/[.\-+_@]/)[0]),hello=who.length>18?'Welcome back':'Welcome back, '+h(who)
- const sub=founderPreview?'Read-only client preview. Raise requests from the founder dashboard.':review.length?review.length+' post'+(review.length>1?'s are':' is')+' ready for your approval.':waiting.length?'SMT has '+waiting.length+' change request'+(waiting.length>1?'s':'')+' from you.':items.length?'Your next post is scheduled for '+fmt(items[0].due)+'.':'Your campaign overview is ready.'
+ const sub=document.documentElement.dataset.showcase?'Explore scheduled posts, ad spend and invoices.':founderPreview?'Read-only client preview. Raise requests from the founder dashboard.':review.length?review.length+' post'+(review.length>1?'s are':' is')+' ready for your approval.':waiting.length?'SMT has '+waiting.length+' change request'+(waiting.length>1?'s':'')+' from you.':items.length?'Your next post is scheduled for '+fmt(items[0].due)+'.':'Your campaign overview is ready.'
  const pile=items.slice(0,4)
  return `<section class="hero"><div class="wrap hero-wrap">
    <div class="welcome">
     <div class="topline">${icon('burst',19)} <span>${hello}</span></div>
     <h1>${h(data.brand)}<span>.</span></h1>
     <p>${!founderPreview&&waiting.length&&!review.length?action('nav:2',sub+icon('out',15),'follow-request'):sub}</p>
-    <div class="ctas">${action(review.length?'post:'+review[0].id:'nav:1',(review.length?'Review revision':'View calendar')+icon('go',17),'primary')}${action('monthly',icon('download',17)+' Monthly PDF','soft')}</div>
+    <div class="ctas">${action(review.length?'post:'+review[0].id:'nav:1',(review.length?(founderPreview?'View revision':'Review revision'):'View calendar')+icon('go',17),'primary')}${action('monthly',icon('download',17)+' Monthly PDF','soft')}</div>
    </div>
    ${pile.length?`<div class="gallery-stage" aria-label="Featured campaign previews">
     <div class="fan" data-count="${pile.length}">${pile.map((p,i)=>action('post:'+p.id,art(p)+`<span class="movie-icon">${icon(p.kind==='reel'?'play':'picture',16)}</span><span class="stamp">${pretty(p.due)}</span>`,'shot','aria-label="Open '+h(p.title)+'" style="--pos:'+(i-(pile.length-1)/2)+';--abs:'+Math.abs(i-(pile.length-1)/2)+';--order:'+i+'"')).join('')}</div>

@@ -17,7 +17,7 @@ const staff=adapt('roles/app.js',[
  ["fetch(force?'/view':'/view?v='","fetch(force?'view':'view?v='"],
  ["fetch('/change'","fetch('change'"],
  ["if(!res.ok)throw Error('Could not refresh the dashboard.')","if(res.status===401){location.replace('/');return}\n if(!res.ok)throw Error('Could not refresh the dashboard.')"],
- [/\$\{\['client','manager','founder','office'\].*?\.join\(''\)\}/,`<a href="/">Review sign-in \${ic('up',14)}</a><a href="/" data-cmd="logout">Sign out \${ic('next',14)}</a>`],
+ [/\$\{\['client','manager','founder','office'\].*?\.join\(''\)\}/,`\${showcaseMode?'':editPublicLink()}<a href="/">Review sign-in \${ic('up',14)}</a><a href="/" data-cmd="logout">Sign out \${ic('next',14)}</a>`],
  ["if(op==='nav')go(+id)","if(op==='logout'){e.preventDefault();fetch('logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(()=>location.replace('/'));return}\n if(op==='nav')go(+id)"]
 ])
 const portal=adapt('client/portal.js',[
@@ -70,7 +70,7 @@ const sqlText={schema:read('fixtures/schema.sql'),sample:read('fixtures/sample.s
 const scriptsData=JSON.stringify({staffHtml,portalHtml,manifest,scripts})
 const fixture=examples().fixture
 if(!fixture.contacts.every(c=>c.email.endsWith('@example.test')))throw Error('Unexpected fixture')
-const functions=['approval/model.mjs','workspace.mjs','roles/insights.mjs','roles/planning.mjs','roles/data.mjs'].map(path=>read(path)
+const functions=['approval/model.mjs','workspace.mjs','roles/insights.mjs','roles/planning.mjs','roles/data.mjs','cloud/share.mjs'].map(path=>read(path)
   .replace(/^import .*$/gm,'').replace(/^export /gm,'')).join('\n')
 const bundle=[
  'const {staffHtml,portalHtml,manifest,scripts}='+scriptsData+';',

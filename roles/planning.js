@@ -70,8 +70,8 @@ function markedMedia(post,msg){
  if(!m)return ''
  const v=[...(post.versions||[]),post].find(v=>v.revision===msg.revision)
  if(!v)return ''
- if(m.time!=null)return `<details class="pin-view"><summary>Reel at ${m.time.toFixed(1)}s · v${v.revision}</summary><video preload="metadata" playsinline controls src="/preview/${h(v.art)}.webm#t=${m.time}"></video></details>`
- return `<details class="pin-view"><summary>View image pin · v${v.revision}</summary><div><img alt="Annotated creative" src="/preview/${h(v.art)}.png"><i style="left:${m.x*100}%;top:${m.y*100}%"></i></div></details>`
+ if(m.time!=null)return `<details class="pin-view"><summary>Reel at ${m.time.toFixed(1)}s · v${v.revision}</summary><video preload="metadata" playsinline controls src="${previewPath}${h(v.art)}.webm#t=${m.time}"></video></details>`
+ return `<details class="pin-view"><summary>View image pin · v${v.revision}</summary><div><img alt="Annotated creative" src="${previewPath}${h(v.art)}.png"><i style="left:${m.x*100}%;top:${m.y*100}%"></i></div></details>`
 }
 
 function cashView(){

@@ -20,6 +20,12 @@ The project uses fictional data. Publishing, advertising, billing and payments a
 
 Reminders and alerts appear in the app. The review uses sample creatives, editable sample ad results and a shared key per role or brand. The checklist does not activate individual accounts, MFA, email delivery, Meta publishing, automatic ad imports or payment services. The PDF documents are for review only.
 
+## Public demo
+
+Share **/demo/** to let visitors switch between the Client, Manager and Founder dashboards without signing in. This view is read-only and uses its own fictional records. The private review and public demo use distinct Durable Objects. Only bundled sample artwork is available under the public media path.
+
+To update what viewers see, sign in to the private Manager or Founder dashboard, open the profile menu, and choose **Edit public demo**. Save only fictional information in this mode. Anyone with the link can see demo changes, including staff notes. Open demo pages refresh automatically. Return to the private dashboard to work on private records.
+
 ## Run locally
 
 Use Node.js 24 and pnpm 11. From the repository root, run
