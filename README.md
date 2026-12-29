@@ -20,6 +20,12 @@ The project uses fictional data. Publishing, advertising, billing and payments a
 
 Reminders and alerts appear in the app. The review uses sample creatives, editable sample ad results and a shared key per role or brand. The checklist does not activate individual accounts, MFA, email delivery, Meta publishing, automatic ad imports or payment services. The PDF documents are for review only.
 
+## Interface and motion
+
+The three dashboards and sign-in page share the glass controls and water scene in `liquid/`. The build renders the wallpaper once. The browser samples it for small moving lenses, which stay behind the controls. No external scripts or media are fetched.
+
+Use **Reduce motion** in your account menu to turn off decorative motion. The preference stays in the current browser. The interface also follows the system reduced motion setting. On narrow screens, staff can open **More** in the bottom dock for the other sections.
+
 ## Run locally
 
 Use Node.js 24 and pnpm 11. From the repository root, run
