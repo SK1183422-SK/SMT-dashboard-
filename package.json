@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "node cloud/dev.mjs",
     "build": "node cloud/build.mjs",
-    "test": "node --test roles/test.mjs approval/test.mjs cloud/sources.test.mjs && node cloud/test.mjs"
+    "test": "node --test roles/test.mjs approval/test.mjs cloud/sources.test.mjs cloud/ranges.test.mjs && node cloud/test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "6.0.0",

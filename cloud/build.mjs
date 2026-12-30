@@ -71,7 +71,7 @@ const sqlText={schema:read('fixtures/schema.sql'),sample:read('fixtures/sample.s
 const scriptsData=JSON.stringify({staffHtml,portalHtml,employeeHtml:read('cloud/employee.html'),manifest,scripts})
 const fixture=examples().fixture
 if(!fixture.contacts.every(c=>c.email.endsWith('@example.test')))throw Error('Unexpected fixture')
-const functions=['approval/model.mjs','workspace.mjs','roles/insights.mjs','roles/channels.mjs','roles/planning.mjs','roles/data.mjs','cloud/share.mjs','cloud/people.mjs','cloud/delivery.mjs','cloud/reports.mjs','cloud/sources.mjs'].map(path=>read(path)
+const functions=['approval/model.mjs','workspace.mjs','roles/insights.mjs','roles/channels.mjs','roles/planning.mjs','roles/data.mjs','cloud/share.mjs','cloud/people.mjs','cloud/delivery.mjs','cloud/ranges.mjs','cloud/reports.mjs','cloud/sources.mjs'].map(path=>read(path)
   .replace(/^import .*$/gm,'').replace(/^export /gm,'')).join('\n')
 const bundle=[
  'const {staffHtml,portalHtml,employeeHtml,manifest,scripts}='+scriptsData+';',

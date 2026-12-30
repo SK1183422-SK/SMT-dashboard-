@@ -18,14 +18,29 @@ function reportText(value){
  if(typeof value!=='string'||!value.trim()||value.length>100)throw Error('Use a title of 1 to 100 characters.')
  return value.trim()
 }
-function validateReport(channel,input){
+function validateReport(channel,input,length){
  if(!Object.hasOwn(reportFields,channel)||!input||typeof input!=='object')throw Error('Choose a reporting source.')
  const pick=(row,fields)=>Object.fromEntries(fields.filter(k=>row?.[k]!=null).map(k=>[k,reportNumber(row[k],k)]))
  const main=channel==='ads'?'spend':'views'
  const totals=pick(input.totals,reportFields[channel])
  if(totals[main]==null)throw Error('Include '+main+' in the report totals.')
  const report={totals,previous:pick(input.previous,reportFields[channel])}
+ if(input.daily!=null){
+   if(typeof input.daily!=='object'||Array.isArray(input.daily))throw Error('Daily data must be grouped by metric.')
+   const daily={}
+   for(const k of reportFields[channel]){
+     const series=input.daily[k]
+     if(series==null||!ReportRange.additive.has(k))continue
+     if(!Array.isArray(series)||series.length!==length)throw Error('Include one value per date for '+k+'.')
+     daily[k]=series.map(n=>reportNumber(n,k))
+     const total=ReportRange.sum(daily[k])
+     if(totals[k]!=null&&Math.abs(totals[k]-total)>.03)throw Error('Daily values do not match the total for '+k+'.')
+     totals[k]??=total
+   }
+   report.daily=daily
+ }
  if(input.weeks!=null){
+   if(length!==28)throw Error('Weekly totals are only supported for 28-day reports. Use daily data instead.')
    if(!Array.isArray(input.weeks)||input.weeks.length!==4)throw Error('Include four weekly totals or omit weeks.')
    report.weeks=input.weeks.map(n=>reportNumber(n,main))
    if(Math.abs(report.weeks.reduce((s,n)=>s+n,0)-totals[main])>.03)throw Error('The four weekly figures do not match the total.')
@@ -79,19 +94,19 @@ function reportSources(studio,brand){
  try{return JSON.parse(setup)[brand]||{}}catch{return {}}
 }
 function reportBundle(studio,c,manager=false,showcase=false){
- const stored=showcase?[]:studio.db.exec('SELECT channel,ending,account,payload FROM studio_reports WHERE brand=? AND ending IN (SELECT DISTINCT ending FROM studio_reports WHERE brand=? ORDER BY ending DESC LIMIT 12) ORDER BY ending DESC',c.id,c.id).toArray()
+ const stored=showcase?[]:studio.db.exec(`SELECT channel,starting,ending,account,payload FROM studio_periods WHERE brand=?
+   UNION ALL SELECT channel,date(ending,'-27 days'),ending,account,payload FROM studio_reports AS legacy WHERE brand=?
+   AND NOT EXISTS (SELECT 1 FROM studio_periods AS p WHERE p.brand=legacy.brand AND p.channel=legacy.channel
+     AND p.ending=legacy.ending AND p.starting=date(legacy.ending,'-27 days'))
+   ORDER BY ending DESC, starting DESC`,c.id,c.id).toArray()
  const periods=[]
  for(const row of stored){
    if(c.mapping?.[assetField[row.channel]]!==row.account)continue
-   let period=periods.find(p=>p.end===row.ending)
-   if(!period){period={end:row.ending,channels:{}};periods.push(period)}
+   let period=periods.find(p=>p.end===row.ending&&p.start===row.starting)
+   if(!period){period={start:row.starting,end:row.ending,channels:{}};periods.push(period)}
    period.channels[row.channel]=JSON.parse(row.payload)
  }
- if(!stored.length)periods.push(sampleReports(c,date(-1)))
- for(const period of periods)for(const [channel,report] of Object.entries(period.channels)){
-   const prior=periods.find(p=>p.end===reportDate(period.end,-28))?.channels[channel]
-   if(prior)report.previous={...prior.totals,...report.previous}
- }
+ if(!stored.length)periods.push({...sampleReports(c,date(-1)),start:date(-28)})
  const result={id:c.id,name:c.name,periods}
  if(manager&&!showcase){
    const sources=reportSources(studio,c.id)
@@ -109,7 +124,9 @@ async function saveReport(studio,input,actor){
  const {channel,brand,end,op}=input
  if(!Object.hasOwn(assetField,channel)||!brands.includes(brand))return error('Choose a brand and source.')
  if(input.version!==studio.extra.revision)return error('The dashboard has changed. Reopen the report.',409)
- if(!valid(end)||end>=date()||end<'2000-01-28')return error('Choose the last complete day of a 28-day period.')
+ const start=input.start??(valid(end)?reportDate(end,-27):'')
+ if(!ReportRange.valid(start,end))return error('Choose valid dates up to today, at most 366 days apart.')
+ const length=ReportRange.days(start,end)
  const c=overview(studio.api.snapshot(),studio.extra,'manager').clients.find(item=>item.id===brand)
  const account=c?.mapping?.[assetField[channel]]
  if(!account)return error('Map this brand’s account under Meta ads first.')
@@ -119,16 +136,16 @@ async function saveReport(studio,input,actor){
    const source=reportSources(studio,brand)[channel]
    if(source?.id!==account||!source.token)return error('No authorized connection for this brand and channel.')
    if(channel!=='youtube'&&c.reporting.status!=='Manually checked')return error('Review Meta permissions before fetching this report.')
-   raw=await fetchChannel(channel,source,end)
- }else if(!raw||raw.account!==account||raw.end!==end||raw.channel!==channel||channel==='ads'&&raw.currency!=='INR'){
-   return error('Report account, channel, currency or end date does not match this selection.')
+   raw=await fetchChannel(channel,source,end,start)
+ }else if(!raw||raw.account!==account||raw.end!==end||(raw.start??reportDate(end,-27))!==start||raw.channel!==channel||channel==='ads'&&raw.currency!=='INR'){
+   return error('Report account, channel, currency or date range does not match this selection.')
  }
- const payload=validateReport(channel,raw)
+ const payload=validateReport(channel,raw,length)
  if(fetchMode&&raw.lifetimeTop&&payload.top?.length)payload.lifetimeTop=true
  payload.kind=fetchMode?'API':'Imported'
  payload.updated=Date.now()
  studio.ctx.storage.transactionSync(()=>{
-   studio.db.exec('INSERT OR REPLACE INTO studio_reports VALUES (?,?,?,?,?)',brand,channel,end,account,JSON.stringify(payload))
+   studio.db.exec('INSERT OR REPLACE INTO studio_periods VALUES (?,?,?,?,?,?)',brand,channel,start,end,account,JSON.stringify(payload))
    logPlanAction(studio.extra,actor,(fetchMode?'fetched ':'imported ')+channel+' report',brand)
    studio.notify()
  })

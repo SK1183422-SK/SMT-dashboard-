@@ -222,6 +222,18 @@ try{
  await mf.unsafeEvictDurableObject(name,'Studio',{name:'smt-review-v1'})
  assert.equal(Object.keys((await mine()).reports[0].periods[0].channels).length,4)
  assert.equal((await oakView()).reports[0].periods[0].channels.ads.totals.chats,2)
+ const dayReport={...report,start:end,totals:{views:30},daily:{views:[30]},weeks:null,top:[]}
+ await assert.rejects(manage('saveReport',{...submission,start:end,report:{...dayReport,daily:{views:[20]}}}),/match the total/)
+ await assert.rejects(manage('saveReport',{...submission,start:end,report:{...dayReport,daily:{views:[10,20]}}}),/per date/)
+ await assert.rejects(manage('saveReport',{...submission,start:end,report}),/date range/)
+ await manage('saveReport',{...submission,start:end,report:dayReport})
+ const savedRanges=(await mine()).reports[0].periods
+ assert.equal(savedRanges.length,2)
+ assert.equal(savedRanges[0].start,end)
+ assert.equal(savedRanges[0].channels.instagram.totals.views,30)
+ assert.equal(savedRanges[1].channels.instagram.totals.views,100)
+ assert.deepEqual(savedRanges,(await oakView()).reports[0].periods)
+ console.log('PASS · exact dates, legacy report, same-end saves, daily reconciliation and employee visibility')
  assert.equal(JSON.stringify(await get('/demo/employee/view')).includes('Private story'),false)
  assert.equal(JSON.stringify(await get('/demo/manager/view')).includes('Private story'),false)
  assert.equal(JSON.stringify(await get('/client/drift/client-action',await login('drift'),{op:'view'})).includes('Private story'),false)

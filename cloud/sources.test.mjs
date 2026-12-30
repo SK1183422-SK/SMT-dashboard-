@@ -53,7 +53,7 @@ test('Meta Ads uses INR, distinct messaging starts, ad totals and publisher spen
  stub(t,(path,q)=>{
    assert.equal(path,'/v26.0/act_98765/insights')
    if(q.breakdowns)return {data:[{publisher_platform:'instagram',spend:'75.50'}]}
-   if(q.time_increment)return {data:[25,25,25,25].map(spend=>({spend}))}
+   if(q.time_increment)return {data:Array.from({length:28},(_,i)=>({date_start:new Date(Date.parse('2026-11-30')+i*86400000).toISOString().slice(0,10),spend:i%7===0?25:0}))}
    return {data:[{account_currency:'INR',spend:'100',ad_name:'Launch',actions:[{action_type:'lead',value:'45'},{action_type:'onsite_conversion.messaging_conversation_started_7d',value:'12'}]}]}
  })
  const r=await fetchChannel('ads',config,end)
@@ -65,4 +65,25 @@ test('Meta Ads uses INR, distinct messaging starts, ad totals and publisher spen
 test('Reporting errors never echo an upstream credential or write invented zeros',async t=>{
  stub(t,()=>({error:{message:config.token}}))
  await assert.rejects(fetchChannel('ads',config,end),e=>!e.message.includes(config.token)&&/unavailable/.test(e.message))
+})
+
+test('An explicit reporting range is passed through to both ad comparisons',async t=>{
+ const intervals=[]
+ stub(t,(path,q)=>{
+   if(!q.time_increment&&!q.breakdowns&&q.level==='account')intervals.push(JSON.parse(q.time_range))
+   return {data:[{account_currency:'INR',spend:'60'}]}
+ })
+ await fetchChannel('ads',config,end,'2026-12-13')
+ assert.deepEqual(intervals,[{since:'2026-12-13',until:end},{since:'2026-11-28',until:'2026-12-12'}])
+})
+test('Long Instagram periods sum views without adding unique reach',async t=>{
+ stub(t,(path,q)=>{
+   if(path.endsWith('/media'))return {data:[]}
+   const days=(Date.parse(q.until)-Date.parse(q.since))/86400000
+   assert.ok(days<=28)
+   return {data:[{name:'views',total_value:{value:days*10}},{name:'reach',total_value:{value:7}}]}
+ })
+ const r=await fetchChannel('instagram',config,'2024-12-31','2024-01-01')
+ assert.equal(r.totals.views,3660)
+ assert.equal(r.totals.reach,undefined)
 })

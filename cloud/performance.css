@@ -87,3 +87,39 @@ html[data-employee] header .wrap{display:flex;justify-content:space-between}
  html[data-studio] nav button{font-size:13px;padding-inline:8px}
  html[data-studio] nav svg{display:none}
 }
+
+.rp .rp-calendar{display:inline-flex;align-items:center;gap:9px;border:1px solid #ddd9d5;border-radius:11px;font:inherit;font-size:14px;font-weight:560;background:#fff;color:#24242a;padding:10px 13px;min-height:40px}
+.rp .rp-calendar:hover{background:#fefcfa;border-color:#888}
+.rp-tools>div{gap:10px}
+.rp-inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.rp-range{max-width:480px;border:1px solid #dfdbda;border-radius:21px;background:white;color:#222;padding:25px;width:calc(100% - 30px)}
+.rp-range::backdrop{background:#16141b66;backdrop-filter:blur(4px)}
+.rp-range .tools{display:flex;justify-content:flex-end;align-items:center;gap:8px}
+.rp-range label{font-size:13px;font-weight:650}
+.rp-range input{font:inherit;background:#fff;color:#1d1c21;border:1px solid #ddd9d5;border-radius:10px;padding:11px;min-width:0}
+.rp-range .error{font-size:13px;color:#ac3847}
+.rp-range button{padding:10px 15px;border-radius:24px}
+.rp-chart-head{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.rp-chart-head output{font-size:12px;font-weight:600;color:var(--accent)}
+.rp-graph{position:relative;margin:12px 0}
+.rp-graph .rp-plot{margin:0}
+.rp .rp-point{position:absolute;top:0;height:100%;transform:translateX(-50%);padding:0;background:none;border:0;border-radius:0;min-width:0}
+.rp .rp-point::before{content:'';position:absolute;left:50%;top:var(--height);transform:translate(-50%,-50%);height:9px;width:9px;border-radius:50%;border:2px solid var(--accent);background:#fff}
+.rp .rp-point:hover::before,.rp .rp-point:focus::before{background:var(--accent);box-shadow:0 0 0 5px color-mix(in srgb,var(--accent) 13%,transparent)}
+@media(max-width:620px){
+ .rp-tools>div{width:100%;gap:8px}
+ .rp-tools select,.rp .rp-calendar{font-size:13px;min-height:40px}
+ .rp-tools select[data-dimension="Date range"]{max-width:100%;flex:1 1 136px}
+ .rp .rp-calendar{padding:9px 10px}
+ .rp-tools span{width:100%}
+ .rp .rp-point::before{height:6px;width:6px}
+}
+@media(max-width:460px){.rp-inputs{grid-template-columns:1fr}}
+
+[data-showcase=view] dialog.rp-range form button[type=submit]{display:inline-flex}
+.rp .rp-tools select{width:auto}
+@media(min-width:821px) and (max-width:1300px){
+ html[data-studio] nav button{padding-inline:10px}
+ html[data-studio] .signature span,html[data-studio] .stamp{white-space:nowrap}
+}
+@media(max-width:620px){.rp .rp-tools select{max-width:100%;min-width:0}}

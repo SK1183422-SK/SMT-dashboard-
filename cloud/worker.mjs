@@ -51,6 +51,7 @@ export class Studio extends DurableObject {
    this.clients=new Map()
    this.db.exec('CREATE TABLE IF NOT EXISTS studio_sessions (token TEXT PRIMARY KEY, audience TEXT NOT NULL, expires INTEGER NOT NULL)')
    accessTables(this.db)
+   this.db.exec('CREATE TABLE IF NOT EXISTS studio_periods(brand TEXT,channel TEXT,starting TEXT,ending TEXT,account TEXT,payload TEXT,PRIMARY KEY(brand,channel,starting,ending))')
    this.db.exec('CREATE TABLE IF NOT EXISTS studio_reports(brand TEXT,channel TEXT,ending TEXT,account TEXT,payload TEXT,PRIMARY KEY(brand,channel,ending))')
    this.db.exec('CREATE TABLE IF NOT EXISTS studio_state (id INTEGER PRIMARY KEY, state TEXT NOT NULL, extra TEXT NOT NULL)')
  }
@@ -267,13 +268,14 @@ async function handle(request,env){
  let data=null
  if(method==='POST'){
    if(request.headers.get('Origin')!==u.origin||request.headers.get('Content-Type')!=='application/json')return error('Open the dashboard to continue.',403)
-   if(!request.body||Number(request.headers.get('Content-Length')||0)>12000)return error('Check your entry.',413)
+   const limit=path==='/manager/change'?65536:12000
+   if(!request.body||Number(request.headers.get('Content-Length')||0)>limit)return error('Check your entry.',413)
    const reader=request.body.getReader(),decoder=new TextDecoder()
    let size=0,body=''
    for(;;){
      const {value,done}=await reader.read()
      if(done)break
-     if((size+=value.byteLength)>12000){await reader.cancel();return error('Check your entry.',413)}
+     if((size+=value.byteLength)>limit){await reader.cancel();return error('Check your entry.',413)}
      body+=decoder.decode(value,{stream:true})
    }
    try{data=JSON.parse(body+decoder.decode())}catch{return error('Invalid entry.')}
