@@ -64,13 +64,17 @@ window.SMTReports=(()=>{
      return `<div class="rp-rank"><span>0${i+1}</span><div><b>${esc(item.title)}</b><small>${detail}</small></div><strong>${fmt(metric,item[metric])}</strong></div>`
     }).join('')}</section>`
  }
- function main(row){
+ function reportInfo(channel,row){
    const n=expand(row.totals),prev=expand(row.previous),list=keys[channel].filter(k=>n[k]!=null)
    const extra=list.slice(4).map(k=>[channel==='facebook'&&k==='visits'?'Page visits':labels[k],fmt(k,n[k])])
    if(row.source)extra.push([channel==='ads'?'Top placement':'Top source',row.source+(row.share!=null?' · '+row.share+'%':'')])
    if(row.city)extra.push(['Top city',row.city])
    if(row.age)extra.push(['Largest age group',row.age])
    const time=row.updated?new Date(row.updated).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+' IST':''
+   return {n,prev,list,extra,time}
+ }
+ function main(row){
+   const {n,prev,list,extra,time}=reportInfo(channel,row)
    return `<div class="rp-stamp"><span>${row.kind==='Sample'?'Illustrative data':row.kind==='API'?'Fetched from '+names[channel]:row.kind==='Combined'?'From saved results':'Imported report'}${time?' · '+time:''}</span>
     ${list.some(k=>prev[k]!=null)?'<span>Compared with '+range(ReportRange.offset(start,-ReportRange.days(start,end)),ReportRange.offset(start,-1))+'</span>':''}</div>
     <section class="rp-summary">${list.slice(0,4).map(k=>metric(k,n,prev)).join('')}</section>
@@ -136,7 +140,12 @@ window.SMTReports=(()=>{
      ${ctl('Date range',periods,mode)}
      <button type="button" class="rp-calendar" aria-label="Choose custom dates, ${range(start,end)}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v5m10-5v5M3 11h18"/></svg>${range(start,end)}</button>
      <span>${n} day${n===1?'':'s'} · IST${end===now?' · Today so far':''}</span></div>
-     ${item.sources?'<button type="button" class="rp-update">Update data ↗</button>':''}</div>
+     <div class="rp-actions">${item.sources?'<button type="button" class="rp-update">Update data ↗</button>':''}
+       <button type="button" class="rp-pdf" title="Download Instagram, Facebook, YouTube and Meta Ads in one report" ${exporting?'disabled':''}>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+        <span>${exporting?'Preparing PDF…':'Download PDF'}</span></button>
+     </div></div>
+     <div class="rp-export-status" role="status" aria-live="polite"></div>
      <div class="rp-tabs" role="group" aria-label="Reporting channel">${Object.keys(names).map(k=>`<button type="button" aria-pressed="${channel===k}" data-source="${k}">${logo(k)}${names[k]}</button>`).join('')}</div>
      ${row?main(row):`<div class="rp-panel"><h3>${names[channel]}</h3><p>No matching report for this period.</p><small>Choose a saved range${item.sources?' or load data for these dates':''}. Only complete reporting periods are shown.</small></div>`}`
    root.onchange=e=>{
@@ -160,8 +169,74 @@ window.SMTReports=(()=>{
        root.querySelector('[aria-pressed=true]').focus({preventScroll:true})
      }else if(button.classList.contains('rp-update'))update(item)
      else if(button.classList.contains('rp-calendar'))custom()
+     else if(button.classList.contains('rp-pdf'))downloadReportPDF(item.id,start,end,context.client)
      else point(button)
    }
+ }
+ let exporting=false
+ async function downloadReportPDF(id,from,to,client){
+   if(exporting)return
+   const setBusy=busy=>{
+     exporting=busy
+     const button=document.querySelector('#analytics .rp-pdf')
+     if(button){
+       button.disabled=busy
+       button.querySelector('span').textContent=busy?'Preparing PDF…':'Download PDF'
+     }
+   }
+   const message=text=>{
+     const out=document.querySelector('#analytics .rp-export-status')
+     if(out)out.textContent=text
+   }
+   setBusy(true)
+   message('')
+   try{
+     // Recheck the current session and assignment. The click fixes the client and inclusive dates.
+     const response=await fetch(client?'client-action'+location.search:'view',client?{
+       method:'POST',headers:{'Content-Type':'application/json'},body:'{"op":"view"}',cache:'no-store'
+     }:{cache:'no-store'})
+     if(!response.ok){
+       message(response.status===401?'Sign in again to download this report.':'Could not refresh the report. Please try again.')
+       return
+     }
+     const item=(await response.json()).reports?.find(r=>r.id===id)
+     if(!item){message('You no longer have access to this client. Refresh your dashboard.');return}
+     const channels=Object.entries(names).map(([key,name])=>{
+       const row=ReportRange.report(item,key,from,to)
+       if(!row)return {key,name,missing:true}
+       const {n,prev,list,extra,time}=reportInfo(key,row)
+       const metrics=list.slice(0,4).map(k=>({
+         name:key==='facebook'&&k==='visits'?'Page visits':labels[k],
+         value:fmt(k,n[k]),previous:prev[k]!=null?fmt(k,prev[k]):null,
+         delta:prev[k]>0?(n[k]-prev[k])/prev[k]*100:null
+       }))
+       const trend=ReportRange.series(row,key,from,to)
+       const bins=trend?.points.map(p=>({date:range(p.a,p.b),value:p.v,text:fmt(key==='ads'?'spend':'views',p.v)}))
+       const top=(row.top||[]).slice(0,3).map(r=>({title:r.title,value:key==='ads'?fmt('chats',r.chats):fmt('views',r.views)}))
+       return {key,name,metrics,extra,top,lifetime:row.lifetimeTop,bins,interval:trend?.label,kind:row.kind,time}
+     })
+     if(channels.every(c=>c.missing)){
+       message('No channel has complete data for these dates. Select a saved range to download a report.')
+       return
+     }
+     const length=ReportRange.days(from,to)
+     const {makePerformancePDF}=await import('/report-pdf.js')
+     const bytes=await makePerformancePDF({name:item.name,channels,period:range(from,to),length,partial:to===ReportRange.today(),
+       previous:range(ReportRange.offset(from,-length),ReportRange.offset(from,-1))})
+     if(brand!==id||from!==start||to!==end||!document.querySelector('#analytics .rp-pdf')){
+       message('Selection changed. Download the report for the current selection.')
+       return
+     }
+     const link=document.createElement('a')
+     const slug=item.name.normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'').slice(0,65)||id
+     link.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}))
+     link.download='SMT-'+slug+'-'+from+'-to-'+to+'.pdf'
+     document.body.appendChild(link);link.click();link.remove()
+     setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+     const missing=channels.filter(c=>c.missing).map(c=>c.name)
+     if(missing.length)message('PDF prepared. No complete data for '+missing.join(', ')+'.')
+   }catch{message('The PDF could not be prepared. Check your connection and try again.')}
+   finally{setBusy(false)}
  }
  function mount(rows,options={}){
    context=options

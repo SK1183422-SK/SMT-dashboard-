@@ -123,3 +123,14 @@ html[data-employee] header .wrap{display:flex;justify-content:space-between}
  html[data-studio] .signature span,html[data-studio] .stamp{white-space:nowrap}
 }
 @media(max-width:620px){.rp .rp-tools select{max-width:100%;min-width:0}}
+
+.rp .rp-tools .rp-actions{display:flex;flex-wrap:wrap;align-items:center;gap:9px}
+.rp .rp-actions button{display:inline-flex;align-items:center;justify-content:center;min-height:41px;border-radius:999px;padding:10px 17px;font-size:13px;font-weight:650;gap:8px;white-space:nowrap}
+.rp .rp-actions .rp-pdf{background:#201f23;color:white}
+.rp .rp-actions .rp-pdf span{font-size:inherit;font-weight:inherit;color:inherit;width:auto}
+.rp .rp-actions .rp-pdf:hover{background:var(--accent)}
+.rp .rp-actions .rp-pdf:disabled{cursor:wait;opacity:.66}
+.rp .rp-actions .rp-update{border:1px solid #d8d4d0;background:white;color:#252329}
+.rp-export-status:empty{display:none}
+.rp-export-status{font-size:13px;line-height:1.5;padding:11px 15px;border-radius:12px;background:#fff2e6;color:#723b17}
+@media(max-width:620px){.rp .rp-actions button{flex:auto;padding-inline:10px}}

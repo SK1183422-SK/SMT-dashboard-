@@ -22,6 +22,8 @@ The review uses fictional data. Publishing, advertising, billing and payments ar
 
 Open **Insights** in the client portal or **Performance** in the manager dashboard. Use the date selector for today, yesterday, this or last week, the last 7, 15 or 30 days, the last 28 full days, this or last month, and this or last year. Select the calendar button to enter any inclusive range of up to 366 days. Weeks start on Monday in India time. Today is in progress. The report compares the preceding equal-length interval when data exists. The chart groups results by day, week or calendar month. The first four available metrics and three top items are visible first. Expand the details for audience or delivery metrics. Spend is in INR. A messaging conversation is separate from a qualified lead or a sale. Reach is never added across platforms.
 
+Select **Download PDF** next to the dates for one combined client report. The file includes Instagram, Facebook, YouTube and Meta Ads, regardless of which tab is open. Managers and employees select a client first. The dashboard checks access again and builds the PDF in the browser. Missing channels are named in the file. If all four lack coverage, select another date range. The separate monthly ad and billing downloads remain available.
+
 The public examples are available at `/demo/client/#performance`, `/demo/manager/#performance` and `/demo/employee/`. They use fictional data. In the private review, the founder owner can select **Insights → People & access → Invite person → Employee** and choose a team member. The employee receives a read-only view with staff MFA. Each request checks current assignments and enabled client status. Reassignments remove the previous employee's access on the next request.
 
 ### Load a report
