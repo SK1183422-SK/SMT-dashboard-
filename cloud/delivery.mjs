@@ -46,7 +46,7 @@ async function rehearseDue(studio){
    const {state}=api.snapshot(),post=matchingPost(state,row)
    const mapping=extra.channels?.[row.client]
    const failure=!post?'Approval changed':!Object.hasOwn(manifest,'/preview/'+post.art+(post.kind==='reel'?'.webm':'.png'))?'Missing preview file':
-     mapping&&reportingStatus(extra,row.client,date()).status!=='Manually checked'?'Check Meta permissions in Meta ads':''
+     (mapping?.page||mapping?.instagram||mapping?.account)&&reportingStatus(extra,row.client,date()).status!=='Manually checked'?'Check Meta permissions in Meta ads':''
    if(failure){
      row.status=post?'Failed':'On hold'
      row.note=failure

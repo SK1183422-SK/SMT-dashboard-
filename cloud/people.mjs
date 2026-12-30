@@ -25,12 +25,12 @@ async function changeAccess(studio,input){
  const current=typeof id==='string'&&db.exec('SELECT * FROM studio_people WHERE id=?',id).toArray()[0]
  const email=typeof input.email==='string'?input.email.trim().toLowerCase():''
  if(op==='invite'){
-   if(!validIds.includes(audience)||email.length>150||!/^[-a-z0-9._+]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email))return error('Choose a role and enter a valid email address.')
+   if((!validIds.includes(audience)&&!employeeIds.includes(audience))||email.length>150||!/^[-a-z0-9._+]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email))return error('Choose a role and enter a valid email address.')
    if(db.exec('SELECT 1 FROM studio_people WHERE email=?',email).toArray().length)return error('This address already has a profile. Use its access controls.',409)
    if(db.exec('SELECT count(*) AS n FROM studio_people').toArray()[0].n>=200)return error('This review workspace supports 200 profiles.')
  }else if(['pause','resume'].includes(op)){
    if(![...brands,'manager'].includes(audience))return error('Choose a client or the manager role.')
- }else if(!['revoke','issue','restore','reset'].includes(op)||!current||current.revision!==input.revision||!!current.active===(op==='restore')||(op==='reset'&&!roles.includes(current.audience))){
+ }else if(!['revoke','issue','restore','reset'].includes(op)||!current||current.revision!==input.revision||!!current.active===(op==='restore')||(op==='reset'&&!staffAccount(current.audience))){
    return error('Access has changed. Refresh and try again.',409)
  }
  const target=op==='invite'?email:['pause','resume'].includes(op)?audience:current.email
@@ -60,7 +60,7 @@ async function personalLogin(studio,digest,otp){
  const deny=()=>error(verify?'Invalid or expired code. After five attempts, request a new sign-in code.':'Check your access key or request a fresh code.',403)
  const p=db.exec('SELECT * FROM studio_people WHERE active=1 AND '+(verify?'challenge':'code')+'=? AND expires>? AND failures<5',digest,now).toArray()[0]
  if(!p)return deny()
- const staff=roles.includes(p.audience)
+ const staff=staffAccount(p.audience)
  if(staff&&!verify){
    // Burn the invitation before disclosing first-time setup. A retry needs a fresh code.
    const challenge=secret().slice(0,32)

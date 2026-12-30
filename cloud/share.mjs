@@ -30,6 +30,11 @@ async function showcase(request,env,u,header,input){
    if(input||!Object.hasOwn(manifest,media)||!/^\/preview\/[a-z]+\.(png|webm)$/.test(media))return error('Unavailable.',404)
    return env.ASSETS.fetch(new Request(u.origin+media,{method:request.method,headers:request.headers}))
  }
+ if(path==='/demo/employee/'||path==='/demo/employee/view'){
+   if(input)return error('This public demo is view only.',403)
+   if(path.endsWith('/'))return html(employeeHtml.replace('data-employee','data-public data-employee'))
+   return env.STUDIO.getByName('smt-public-showcase-v1').showcaseView('employee',null,{})
+ }
  const routeMatch=path.match(/^\/demo\/(edit\/)?(client|manager|founder)\/(view|change|client-action)?$/)
  if(!routeMatch)return error('Unavailable.',404)
  const [,editor,role,action]=routeMatch

@@ -2,7 +2,7 @@
 function requiredField(ok,message){if(!ok)throw Error(message)}
 export function reportingStatus(extra,id,today){
  const mapping=extra.channels?.[id],batch=extra.adImports?.[id]
- const status=!mapping?'Unmapped':mapping.expires<today?'Expired':mapping.permission==='checked'?'Manually checked':'Needs review'
+ const status=!(mapping?.page||mapping?.instagram||mapping?.account)?'Unmapped':mapping.expires<today?'Expired':mapping.permission==='checked'?'Manually checked':'Needs review'
  const warning=batch?.account&&batch.account!==mapping?.account?'Previous account':batch&&batch.month!==today.slice(0,7)?'Previous period':''
  return {status,warning,source:batch?batch.manual?'Manually edited':'Spreadsheet':'Sample data',at:batch?.at,month:batch?.month,currency:'INR'}
 }
@@ -32,18 +32,26 @@ export async function updateChannels(api,extra,c,view,input,notify){
  if(input.op==='mapAccounts'){
    const {page,instagram,account,permission,expires}=input
    const ids={page,instagram,account}
+   const youtube=input.youtube?.trim()||''
+   if(youtube){
+     requiredField(/^UC[\w-]{22}$/.test(youtube),'Enter the 24-character YouTube channel ID starting with UC.')
+     requiredField(!Object.entries(extra.channels||{}).some(([id,other])=>id!==c.id&&other.youtube===youtube),'This channel already belongs to another client.')
+   }
+   const meta=!!(page||instagram||account)
+   requiredField(meta||youtube,'Add at least one account ID.')
    for(const [field,value] of Object.entries(ids)){
+     if(value==null||value==='')continue
      requiredField(typeof value==='string'&&/^[1-9]\d{3,24}$/.test(value),'Use only the numeric IDs, without account prefixes or passwords.')
      requiredField(!Object.entries(extra.channels||{}).some(([id,other])=>id!==c.id&&other[field]===value),'One of these accounts already belongs to a different client.')
    }
    requiredField(['pending','checked'].includes(permission),'Check the permission status.')
-   requiredField(typeof expires==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(expires)&&Number.isFinite(Date.parse(expires))&&new Date(expires).toISOString().startsWith(expires),'Choose a valid permission expiry date.')
+   if(meta)requiredField(typeof expires==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(expires)&&Number.isFinite(Date.parse(expires))&&new Date(expires).toISOString().startsWith(expires),'Choose a valid permission expiry date.')
    extra.channels??={}
-   extra.channels[c.id]={...ids,permission,expires}
+   extra.channels[c.id]={...ids,youtube,permission,expires:meta?expires:''}
    notify()
    return
  }
- requiredField(mapping&&c.reporting.status==='Manually checked','Check the account mapping and permission expiry before importing.')
+ requiredField(mapping?.account&&c.reporting.status==='Manually checked','Check the account mapping and permission expiry before importing.')
  const ads=parseRows(input.rows,mapping,view.month)
  await api.prepare([['INSERT INTO activity(client,actor,detail) VALUES(?,?,?)',c.id,'Manager','Imported '+ads.length+' campaigns for '+view.month]],records=>{
    const b=records.brands[c.id]

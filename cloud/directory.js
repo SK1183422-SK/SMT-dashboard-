@@ -1,9 +1,9 @@
-const accessName=id=>find(id)?.name||({founder:'Founder',manager:'Manager'})[id]
+const accessName=id=>id.startsWith('employee-')?'Employee · '+person(id.slice(9)):find(id)?.name||({founder:'Founder',manager:'Manager'})[id]
 const accessButton=(op,id,label)=>btn('access:'+op+':'+id,label,'outline mini')
 function peopleView(){
  const {people,paused}=state.access
  const rows=people.map(p=>{
-   const staff=['manager','founder'].includes(p.audience)
+   const staff=['manager','founder'].includes(p.audience)||p.audience.startsWith('employee-')
    const pending=p.expires>Date.now()
    return [brief(p.email,accessName(p.audience)),tag(!p.active?'Revoked':pending?'Code issued':p.sessions?'Signed in':'Signed out',!p.active?'s2':p.sessions?'s3':'s1'),
      staff?(p.enrolled?'Enrolled':p.active?'Setup required':'—'):'Client',p.signed_in?when(p.signed_in):'Never',
@@ -13,7 +13,7 @@ function peopleView(){
    const off=paused.includes(id)
    return [h(accessName(id)),tag(off?'Paused':'Enabled',off?'':'s1'),accessButton(off?'resume':'pause',id,off?'Resume shared key':'Pause shared key')]
  })
- return block('People & access',detail('Each client gets one brand. Managers work across both teams. Founders see company reports and can raise requests. Only the owner key can manage people.')+
+ return block('People & access',detail('Each client gets one brand. Employees can read reports for clients assigned to them. Managers work across both teams. Founders see company reports and can raise requests. Only the owner key can manage people.')+
    detail('Privately share each 10-minute code with its intended recipient. No email is sent. Sessions last eight hours. Staff also use an authenticator app.')+
    (rows.length?grid(['Person','Access','Authenticator','Last sign-in · IST','Actions'],rows):empty('No personal accounts yet. Invite a client or staff member to start.')),
    btn('access:invite','Invite person','primary'))+
@@ -44,7 +44,7 @@ function openAccess(action,id){
   pause:'Existing shared-key sessions will end. Personal accounts keep their access.',
   resume:'The existing shared key will work again. Anyone with a copy can sign in.'}
  const fields=action==='invite'?field('Email address',input('email','','email','maxlength="150" autocomplete="off"'),true)+
-   field('Dashboard',select('audience',[...state.clients.map(c=>[c.id,'Client · '+c.name]),['manager','Manager · Both teams'],['founder','Founder · Company reports']]),true):
+   field('Dashboard',select('audience',[...state.clients.map(c=>[c.id,'Client · '+c.name]),...state.teams.flatMap(t=>t.people.map(p=>['employee-'+p.id,'Employee · '+p.name+' · '+t.name])),['manager','Manager · Both teams'],['founder','Founder · Company reports']]),true):
    brief(person?.email||accessName(id),person?accessName(person.audience):'Shared review key')
  accessDialog(labels[action],`<form data-kind="access"><div class="fields">${fields}</div><p class="note">${h(notes[action])}</p><div class="error" role="alert"></div>
   <div class="tools">${btn('close','Cancel','outline')}<button type="submit" class="primary">${action==='invite'?'Create code':labels[action]}</button></div></form>`)

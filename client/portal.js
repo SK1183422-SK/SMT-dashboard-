@@ -42,8 +42,8 @@ const iso=d=>new Date(d+19800000).toISOString().slice(0,10)
 const time=d=>showDate(d,{hour:'numeric',minute:'2-digit',hour12:true}).toUpperCase()
 const fmt=d=>pretty(d)+' · '+time(d)+' IST'
 const dueDate=s=>showDate(s+'T12:00:00+05:30',{day:'numeric',month:'short',year:'numeric'})
-const tabs=['Overview','Calendar','Requests','Ads & spend','Billing']
-const glyph=['grid','calendar','chat','bars','bill']
+const tabs=['Overview','Calendar','Requests','Ads & spend','Billing','Insights']
+const glyph=['grid','calendar','chat','bars','bill','arrow']
 const names={scheduled:'Scheduled',changes:'Changes requested',review:'For approval',approved:'Approved'}
 let session='',ticket='',data=null,brand='',assets={},section=0,filter='All',day='',notice,seq=0,opened='',stopStrip,hasSignedIn=false
 const badge=(text,kind='')=>`<span class="badge ${kind}">${h(text)}</span>`
@@ -311,7 +311,7 @@ function closePost(){
 }
 function render(animate=false){
  const item=document.activeElement?.dataset?.act
- const content=[overview,calendar,requests,ads,billing][section]()
+ const content=[overview,calendar,requests,ads,billing,()=>heading('Performance','Explore your social channels and ad results.')+'<div id="analytics"></div>'][section]()
  const first=section===0
  const overlay=first?hero():''
  document.title=data.brand+' · '+tabs[section]+' | SetMyTrend'
@@ -319,6 +319,7 @@ function render(animate=false){
  ${header()}${overlay}
  <main class="wrap" id="view" tabindex="-1">${content}</main>
  <footer class="wrap"><span>SetMyTrend · Client portal</span><span>Local demo · Sample data</span></footer></div>`
+ if(section===5)window.SMTReports.mount(data.reports,{client:true})
  if(animate&&first&&entry.hidden)typeLine($('.welcome .topline span'),$('.welcome .topline span').textContent,130)
  if(!animate&&item)Array.from(shell.querySelectorAll('[data-act]')).find(el=>el.dataset.act===item)?.focus({preventScroll:true})
  bindGallery()
@@ -354,6 +355,7 @@ function bindGallery(){
  fan.addEventListener('click',e=>{if(suppress)e.stopPropagation()},true)
 }
 function navigate(index){
+ if(index===5||location.hash==='#performance')history.replaceState(null,'',location.pathname+location.search+(index===5?'#performance':''))
  section=index;filter='All';day=''
  render(true);window.scrollTo(0,0)
 }

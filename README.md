@@ -8,7 +8,7 @@ The Client, Manager and Founder dashboards share one workspace. Reviewers can fo
 | Manager | Assign Marketing and Tech work, handle deadlines and requests, manage scheduling, review ad budgets, and record invoices and payments. |
 | Founder / CEO | Monitor collections, expenses, team performance, portal activity and renewal dates. Preview client records and send private requests to managers. |
 
-The project uses fictional data. Publishing, advertising, billing and payments are simulated. There is no connection to a live Meta account or a production database.
+The review uses fictional data. Publishing, advertising, billing and payments are simulated. The optional reporting adapters are inactive without separate server-side credentials.
 
 ## Review the new features
 
@@ -17,6 +17,25 @@ The project uses fictional data. Publishing, advertising, billing and payments a
 - **Manager → Planning** provides response deadlines, team lead notifications, weekly capacity, time entries and a publishing queue. The assignment form projects open hours through the next six days plus today. Blocked and overdue tasks stay escalated until the work is updated. Managers can assign and resolve incidents. The demo also flags elapsed schedules and missing creative references.
 - **Founder → Insights** projects cash for today and the next 29 days. Set the opening balance, expected payment dates and planned expenses. Overdue balances need a new expected date. Contribution equals collected fees minus direct allocations and recorded hours at current staff rates. Sample rates default to ₹500 per hour. Client media costs are excluded. Planned expenses and client cost allocations are separate from the expense ledger.
 - **Founder → Insights → Retention** tracks account events and real review sign-ins by month. Create a dated, private follow-up for the team lead. Client previews remain read-only. **Launch checks** tracks manual review and shows recent actions by role.
+
+## Channel performance
+
+Open **Insights** in the client portal or **Performance** in the manager dashboard. Compare one channel at a time over 28 days. The first four available metrics, weekly trend and three top items are visible first. Expand the details for audience or delivery metrics. Spend is in INR. A messaging conversation is separate from a qualified lead or a sale. Reach is never added across platforms.
+
+The public examples are available at `/demo/client/#performance`, `/demo/manager/#performance` and `/demo/employee/`. They use fictional data. In the private review, the founder owner can select **Insights → People & access → Invite person → Employee** and choose a team member. The employee receives a read-only view with staff MFA. Each request checks current assignments and enabled client status. Reassignments remove the previous employee's access on the next request.
+
+### Load a report
+
+1. In the private Manager dashboard, open **Meta ads → Map accounts**. Add test IDs for the channels you need. Meta mappings require a permission expiry date. YouTube accepts a channel ID independently.
+2. In **Performance**, choose a client and source, then **Update data**. Select the last completed reporting day. Download the JSON template, fill the available fields, and import it. Keep the ID as a string. For ads use INR in rupees. A new report replaces only the same brand, channel and end date. The previous 28 days can come from a separate stored period or the template's previous totals.
+3. Enter views for social channels or spend for ads. Leave unknown fields null. Optional `weeks` contains four consecutive seven-day totals of views or spend that add up to the period total. Optional `top` takes up to ten objects containing a title with views or, for ads, conversations in `chats` plus optional spend. The report may include a top city, age band, traffic source and source share in percent. Use aggregated figures only. The newest 12 distinct end dates are available in the selector.
+4. Check the assigned client and employee. Saving a report removes sample results from that brand's performance view. Missing channels stay empty. The separate monthly ad ledger, budgets and billing records remain unchanged.
+
+### Optional read-only API requests
+
+Only an authorized operator should configure the Worker secret `REPORT_SOURCES` in an isolated deployment with appropriate access controls. Keep real credentials and customer data out of this demo. The secret is JSON keyed by the internal client ID, then `instagram`, `facebook`, `youtube` or `ads`. Each entry holds an exact string `id` and a server-side bearer `token`. Meta entries also require a supported Graph API `version`. Never put tokens in the dashboard, report files or Git.
+
+The manager can request a fetch when the source ID matches the saved mapping. The adapters read Facebook Page Insights, Instagram professional insights via Facebook Login, Meta Ads Insights and YouTube Analytics with optional video titles via YouTube Data. Requests run on demand. Token issuance, renewal and scheduled background synchronization are external to this pilot. Optional fields depend on account permissions and source availability. A failed primary request keeps the previous report. Adapter tests use simulated upstream responses.
 
 ## Private pilot
 

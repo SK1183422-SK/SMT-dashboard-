@@ -54,7 +54,7 @@ const portal=adapt('client/portal.js',[
  brand=document.documentElement.dataset.brand
  if(!brand){login();return}
  session='signed-in'
- section=founderPreview&&location.hash==='#billing'?4:0
+ section=location.hash==='#performance'?5:founderPreview&&location.hash==='#billing'?4:0
  await refresh(true)
 }
 start()`]
@@ -68,13 +68,13 @@ const staffHtml=read('roles/index.html')
 const portalHtml=read('client/index.html').replace('<html lang="en-IN">','<html lang="en-IN" data-brand="__BRAND__" data-preview="__PREVIEW__" data-studio="yes">')
 const manifest=JSON.parse(readFileSync(join(out,'manifest.json'),'utf8'))
 const sqlText={schema:read('fixtures/schema.sql'),sample:read('fixtures/sample.sql'),workspace:read('fixtures/workspace.sql')}
-const scriptsData=JSON.stringify({staffHtml,portalHtml,manifest,scripts})
+const scriptsData=JSON.stringify({staffHtml,portalHtml,employeeHtml:read('cloud/employee.html'),manifest,scripts})
 const fixture=examples().fixture
 if(!fixture.contacts.every(c=>c.email.endsWith('@example.test')))throw Error('Unexpected fixture')
-const functions=['approval/model.mjs','workspace.mjs','roles/insights.mjs','roles/channels.mjs','roles/planning.mjs','roles/data.mjs','cloud/share.mjs','cloud/people.mjs','cloud/delivery.mjs'].map(path=>read(path)
+const functions=['approval/model.mjs','workspace.mjs','roles/insights.mjs','roles/channels.mjs','roles/planning.mjs','roles/data.mjs','cloud/share.mjs','cloud/people.mjs','cloud/delivery.mjs','cloud/reports.mjs','cloud/sources.mjs'].map(path=>read(path)
   .replace(/^import .*$/gm,'').replace(/^export /gm,'')).join('\n')
 const bundle=[
- 'const {staffHtml,portalHtml,manifest,scripts}='+scriptsData+';',
+ 'const {staffHtml,portalHtml,employeeHtml,manifest,scripts}='+scriptsData+';',
  'const sqlText='+JSON.stringify(sqlText)+',sql=name=>sqlText[name];',
  'const randomUUID=()=>crypto.randomUUID();',
  'const examples=()=>({fixture:'+JSON.stringify(fixture)+'});',

@@ -6,7 +6,7 @@ const validIds=[...roles,...brands]
 const toHex=buf=>Array.from(new Uint8Array(buf),b=>b.toString(16).padStart(2,'0')).join('')
 const sha=value=>crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))
 const secret=()=>toHex(crypto.getRandomValues(new Uint8Array(32)))
-const home=id=>roles.includes(id)?'/'+id+'/':'/client/'+id+'/'
+const home=id=>employeeIds.includes(id)?'/employee/'+id.slice(9)+'/':roles.includes(id)?'/'+id+'/':'/client/'+id+'/'
 const cookie=(id,token,duration=28800)=>'__Host-smt-'+id+'='+token+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age='+duration
 const json=(data,status=200,headers={})=>Response.json(data,{status,headers})
 const error=(message,status=400)=>json({error:message},status)
@@ -15,6 +15,8 @@ const html=value=>new Response(value,{headers:{'Content-Type':'text/html; charse
 const portal=(id='',preview=false)=>html(portalHtml.replace('__BRAND__',id).replace('__PREVIEW__',preview?'yes':'no'))
 const entry=()=>portal()
 function route(path){
+ const employee=path.match(/^\/employee\/([a-z]+)\/(view|logout)?$/)
+ if(employee&&employeeIds.includes('employee-'+employee[1]))return {id:'employee-'+employee[1],op:employee[2]||''}
  const m=path.match(/^\/(manager|founder)\/(preview\/)?(view|change|client-action|people|logout)?$/)
  if(m)return {id:m[1],preview:!!m[2],op:m[3]||''}
  const c=path.match(/^\/client\/(oak|drift|cove|moss)\/(client-action)?$/)
@@ -49,6 +51,7 @@ export class Studio extends DurableObject {
    this.clients=new Map()
    this.db.exec('CREATE TABLE IF NOT EXISTS studio_sessions (token TEXT PRIMARY KEY, audience TEXT NOT NULL, expires INTEGER NOT NULL)')
    accessTables(this.db)
+   this.db.exec('CREATE TABLE IF NOT EXISTS studio_reports(brand TEXT,channel TEXT,ending TEXT,account TEXT,payload TEXT,PRIMARY KEY(brand,channel,ending))')
    this.db.exec('CREATE TABLE IF NOT EXISTS studio_state (id INTEGER PRIMARY KEY, state TEXT NOT NULL, extra TEXT NOT NULL)')
  }
  async load(){
@@ -123,16 +126,19 @@ export class Studio extends DurableObject {
  async showcaseView(role,brand,probe){
    return this.ctx.blockConcurrencyWhile(async()=>{
      await this.load()
+     if(role==='employee')return this.employeeView('arjun',true)
      if(role==='client')return this.clientAction(brand,true,{op:'view'},true)
      if(!roles.includes(role))return error('Unavailable.',403)
      const minute=Math.floor(Date.now()/60000)
      if(probe.version===String(this.extra.version)&&probe.day===date()&&probe.minute===String(minute))return json({unchanged:true})
      const links={client:'/demo/client',manager:'/demo/manager/',founder:'/demo/founder/'}
-     return json({...overview(this.api.snapshot(),this.extra,role),links,minute})
+     const view=overview(this.api.snapshot(),this.extra,role)
+     if(role==='manager')view.reports=managerReportsFor(this,view,true)
+     return json({...view,links,minute})
    })
  }
  async showcaseEdit(role,input){
-   if(['mapAccounts','importAds','queueDelivery','holdDelivery'].includes(input.op))return error('Use the private review for account setup.',403)
+   if(['mapAccounts','importAds','queueDelivery','holdDelivery','fetchReport','saveReport'].includes(input.op))return error('Use the private review for account setup.',403)
    return this.ctx.blockConcurrencyWhile(async()=>{
      if(!roles.includes(role))return error('Unavailable.',403)
      await this.load()
@@ -181,8 +187,16 @@ export class Studio extends DurableObject {
      if(email)result.email=email
      result.media=media
      result.tools=clientTools(this.extra,result)
+     const own=overview(this.api.snapshot(),this.extra,'manager').clients.find(c=>c.id===id)
+     if(own)result.reports=[reportBundle(this,own,false,showcase)]
    }
    return json(result)
+ }
+ employeeView(person,showcase=false){
+   const view=overview(this.api.snapshot(),this.extra,'manager')
+   const assignedIds=new Set(this.api.snapshot().tables.client_memberships.filter(m=>m.staff===person).map(m=>m.client))
+   const assigned=view.clients.filter(c=>assignedIds.has(c.id)&&c.person===person&&c.enabled)
+   return json({version:view.version,reports:assigned.map(c=>reportBundle(this,c,false,showcase))})
  }
  async handle(url,header,input){
    const u=new URL(url),path=u.pathname
@@ -200,6 +214,10 @@ export class Studio extends DurableObject {
    const client=preview?u.searchParams.get('demo'):id
    await this.load()
    const email=identity(this.db,hash)
+   if(employeeIds.includes(id)){
+     if(!email||input)return error('This account has read-only access.',403)
+     return op==='view'?this.employeeView(id.slice(9)):html(employeeHtml)
+   }
    const owner=id==='founder'&&!email&&!preview
    if(op==='people'&&input)return owner?changeAccess(this,input):error('Only the workspace owner can manage access.',403)
    if(preview||!staff){
@@ -212,9 +230,12 @@ export class Studio extends DurableObject {
        const minute=Math.floor(Date.now()/60000)
        if(u.searchParams.get('v')===String(this.extra.version)&&u.searchParams.get('day')===date()&&u.searchParams.get('minute')===String(minute))return json({unchanged:true})
        const links={client:'/'+id+'/preview',manager:'/manager/',founder:'/founder/'}
-       return json({...overview(this.api.snapshot(),this.extra,id),links,minute,deliveries:this.extra.deliveries||[],access:owner?directory(this.db):undefined})
+       const view=overview(this.api.snapshot(),this.extra,id)
+       if(id==='manager')view.reports=managerReportsFor(this,view)
+       return json({...view,links,minute,deliveries:this.extra.deliveries||[],access:owner?directory(this.db):undefined})
      }
      if(input&&op==='change'){
+       if(['saveReport','fetchReport'].includes(input.op))return id==='manager'?saveReport(this,input,email||id):error('Manager access required.',403)
        await this.audited(email||id,input.op,input.brand,()=>id==='manager'&&['queueDelivery','holdDelivery'].includes(input.op)?
          editDelivery(this,input):change(this.api,this.extra,id,input,()=>this.notify()))
        return json({ok:true})

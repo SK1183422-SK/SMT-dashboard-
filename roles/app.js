@@ -4,7 +4,7 @@ const showcaseMode=document.documentElement.dataset.showcase
 const publicView=showcaseMode==='view'
 const previewPath=showcaseMode?'/demo/preview/':'/preview/'
 const editPublicLink=()=>`<a href="/demo/edit/${role}/">Edit public demo ${ic('up',14)}</a>`
-const pages=manager?['Overview','Workboard','Clients','Meta ads','Billing','Priorities','Planning']:['Overview','Finances','Managers','Portal usage','Clients','Outlook','Insights']
+const pages=manager?['Overview','Workboard','Clients','Meta ads','Billing','Priorities','Planning','Performance']:['Overview','Finances','Managers','Portal usage','Clients','Outlook','Insights']
 const routes=pages.map(name=>name.toLowerCase().replaceAll(' ','-'))
 const currentRoute=()=>Math.max(0,routes.indexOf(location.hash.slice(1)))
 const stages=['To do','In progress','Blocked','Done']
@@ -63,7 +63,7 @@ const balance=b=>b.amount-sum(b.receipts,'amount')
 const changes=()=>clients().flatMap(c=>c.posts.filter(p=>p.state==='changes').map(p=>({...p,client:c.id})))
 const showToast=message=>{clearTimeout(timer);el('#toast').textContent=message;timer=setTimeout(()=>el('#toast').textContent='',3800)}
 function mast(){
- const titles=manager?['overview','board','people','ads','bill','clock','cal']:['overview','money','people','eye','board','ads','cal']
+ const titles=manager?['overview','board','people','ads','bill','clock','cal','ads']:['overview','money','people','eye','board','ads','cal']
  const items=pages.map((s,i)=>btn('nav:'+i,ic(titles[i])+s,i===page?'selected':'')).join('')
  const {links}=state
  return `<header><div class="wrap line">
@@ -78,7 +78,9 @@ function heading(){
  const clientPage=pages[page]==='Clients'
  const title=page===0?(manager?'Team overview':'Company overview'):pages[page]==='Managers'?'Manager reports':pages[page]
  let tools=''
- if(page===6){
+ if(page===7){
+   tools=teamSelect()
+ }else if(page===6){
    tools=manager?teamSelect()+btn('tool:logTime',ic('clock')+' Log time','primary'):btn('request',ic('plus')+' Raise request','primary')
  }else if(page===5){
    tools=manager?teamSelect()+btn('task',ic('plus')+' New task','primary'):btn('export',ic('download')+' Export CSV','outline')+btn('request',ic('plus')+' Raise request','primary')
@@ -176,12 +178,12 @@ function reportOrigin(r){
 }
 function accountSetup(list){
  if(showcaseMode)return ''
- return block('Meta account setup',detail('Match the Facebook Page, professional Instagram profile and ad account for each client. Use sample IDs and spreadsheet data for this review. Live Meta access is off.')+
+ return block('Meta account setup',detail('Map Facebook, Instagram, Meta Ads and YouTube for each brand. Use test data here. Open Performance to load 28-day reports.')+
  grid(['Client','Permissions','Reporting source','Actions'],list.map(c=>{
    const r=c.reporting
-   return [h(c.name),brief(r.status,c.mapping?'Expires '+pretty(c.mapping.expires,{month:'short',day:'numeric',year:'numeric'}):'No accounts yet'),
+   return [h(c.name),brief(r.status,c.mapping?.expires?'Expires '+pretty(c.mapping.expires,{month:'short',day:'numeric',year:'numeric'}):c.mapping?.youtube?'YouTube only':'No accounts yet'),
      brief(r.source,[r.warning,r.month||state.month,'INR',r.at?when(r.at)+' IST':''].filter(Boolean).join(' · ')),
-     `<div class="tools">${btn('mapAccounts:'+c.id,c.mapping?'Edit accounts':'Map accounts','outline mini')}${r.status==='Manually checked'?btn('importAds:'+c.id,'Import results','outline mini'):''}</div>`]
+     `<div class="tools">${btn('mapAccounts:'+c.id,c.mapping?'Edit accounts':'Map accounts','outline mini')}${r.status==='Manually checked'&&c.mapping.account?btn('importAds:'+c.id,'Import results','outline mini'):''}</div>`]
  })))
 }
 function campaigns(){
@@ -273,11 +275,14 @@ function finance(){
 
 
 function render(animate=true){
- const content=(manager?[teamSummary,workboard,accounts,campaigns,billing,prioritiesPage,toolPage]:[founder,finance,managerReports,()=>activity(true),accounts,outlookPage,toolPage])[page]()
+ const content=(manager?[teamSummary,workboard,accounts,campaigns,billing,prioritiesPage,toolPage,()=>'<div id="analytics"></div>']:[founder,finance,managerReports,()=>activity(true),accounts,outlookPage,toolPage])[page]()
  const focus=document.activeElement?.dataset.cmd
  const selected=document.activeElement?.tagName==='SELECT'&&document.activeElement.id
  document.title=(manager?'Manager':'Founder')+' · '+pages[page]+' | SetMyTrend'
  el('#app').innerHTML=mast()+`<main id="work" class="wrap ${animate?'enter':''}">${heading()}${page===0?planStrip():''}${content}</main><footer class="line wrap"><span>SetMyTrend · ${manager?'Manager':'Founder'}</span><span>Sample data · INR · IST</span></footer>`
+ if(page===7)window.SMTReports.mount((state.reports||[]).filter(r=>clients().some(c=>c.id===r.id)),{
+   version:state.revision,accounts:Object.fromEntries(clients().map(c=>[c.id,c.mapping])),refresh:async()=>{await refresh(true);showToast('Performance updated')}
+ })
  if(focus&&!animate)Array.from(document.querySelectorAll('[data-cmd]')).find(b=>b.dataset.cmd===focus)?.focus({preventScroll:true})
  if(selected&&!animate)document.getElementById(selected)?.focus({preventScroll:true})
  el('nav .selected')?.setAttribute('aria-current','page')
@@ -285,7 +290,7 @@ function render(animate=true){
 async function refresh(force=false){
  // A closed filter retains keyboard focus. Only pause while its options are open.
  const choosing=CSS.supports('selector(select:open)')&&el('select:open')
- if(pending||!force&&(modal.open||document.hidden||el('#menu')?.hidden===false||choosing))return
+ if(pending||!force&&(modal.open||el('dialog.rp-dialog[open]')||document.hidden||el('#menu')?.hidden===false||choosing))return
  const prev=state?.version
  const res=await fetch(force?'/view':'/view?v='+(prev||0)+'&day='+state?.today+'&minute='+state?.minute)
  if(!res.ok)throw Error('Could not refresh the dashboard.')
@@ -316,7 +321,7 @@ const dateInput=d=>input('due',d,'date')
 const longText=(name,text,limit)=>`<textarea name="${name}" required maxlength="${limit}">${h(text)}</textarea>`
 const films=id=>id==='oak'?[['weave','Handwoven reel'],['linen','Linen photo'],['studio','Studio photo']]:[['coffee','Coffee reel'],['brew','Coffee photo']]
 const projectOptions=c=>c.projects.map(e=>[e.id,e.title])
-const modalNames={mapAccounts:'Map Meta accounts',importAds:'Import campaign results',request:'Raise request',assign:'Assign client',task:'New task',invoice:'Send invoice',correctInvoice:'Correct invoice total',paid:'Record payment',revise:'Review content',create:'Schedule content',budget:'Edit budget',ad:'Campaign details',expense:'Add expense'}
+const modalNames={mapAccounts:'Map reporting accounts',importAds:'Import campaign results',request:'Raise request',assign:'Assign client',task:'New task',invoice:'Send invoice',correctInvoice:'Correct invoice total',paid:'Record payment',revise:'Review content',create:'Schedule content',budget:'Edit budget',ad:'Campaign details',expense:'Add expense'}
 const requestOptions=c=>[['','General request'],...c.posts.map(p=>[p.id,p.title])]
 const recipient=c=>'To '+person(unit(c.team).lead)+' · '+unit(c.team).name
 function inspectPost(id,postId){
@@ -412,11 +417,12 @@ function openForm(op,id,i){
    send=post?'Send revision':'Send for approval'
  }else if(op==='mapAccounts'){
    const m=c.mapping||{}
-   const ref=(name,label)=>field(label,input(name,m[name]||'','text','inputmode="numeric" pattern="[1-9][0-9]{3,24}" maxlength="25" autocomplete="off"'),true)
+   const ref=(name,label)=>field(label,`<input name="${name}" value="${h(m[name]||'')}" inputmode="numeric" pattern="[1-9][0-9]{3,24}" maxlength="25" autocomplete="off">`,true)
    fields=`<b class="full">${h(c.name)}</b>`+ref('page','Facebook Page ID')+ref('instagram','Instagram professional account ID')+ref('account','Ad account ID (digits only)')+
-     field('Permissions',select('permission',[['pending','Needs review'],['checked','Manually checked']],m.permission))+
-     field('Permission expiry',input('expires',m.expires||'','date'))
-   warn='Use fictional IDs only. Mark checked after matching all three assets to this brand. This stores the mapping without signing in to Meta.'
+     field('YouTube channel ID (optional)',`<input name="youtube" autocomplete="off" maxlength="24" value="${h(m.youtube||'')}" placeholder="UC…">`,true)+
+     field('Meta permissions',select('permission',[['pending','Needs review'],['checked','Manually checked']],m.permission))+
+     field('Meta permission expiry',`<input name="expires" value="${h(m.expires||'')}" type="date">`)
+   warn='Use sample IDs for this review. Add only the channels you use. Meta accounts require a permission expiry date. Confirm each account belongs to this client.'
    send='Save accounts'
  }else if(op==='importAds'){
    const sample=[c.mapping.account,state.month,'INR'].join('\t')+'\nLaunch Reel\tInstagram\tActive\t1250.50\t8500\t24\nWeekend offer\tFacebook\tPaused\t375\t2300\t8'
