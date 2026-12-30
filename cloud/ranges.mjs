@@ -25,7 +25,21 @@ export const ReportRange=(()=>{
  function sample(base,channel,anchor,start,end){
    const key=primary(channel),length=days(start,end),unit=key==='spend'?100:1
    const daily={},totals={}
+   // Demo ads start with a month-to-date campaign ledger. Allocate it once by
+   // calendar day, so the same dates reconcile in every slice and in the PDF.
+   const ledgerEnd=channel==='ads'&&base.ledgerEnd
+   const first=ledgerEnd?days(start,ledgerEnd.slice(0,7)+'-01')-1:0
+   const weights=[0]
+   if(ledgerEnd){
+     const n=Number(ledgerEnd.slice(8))
+     for(let j=0;j<n;j++)weights.push(weights[j]+[12,14,15,13,17,17,12][j%7])
+   }
    const countAt=(number,i,precision=1,main=false)=>{
+     const day=i-first
+     if(ledgerEnd&&day>=0&&day+1<weights.length){
+       const share=number*precision/weights.at(-1)
+       return (Math.round(share*weights[day+1])-Math.round(share*weights[day]))/precision
+     }
      const t=days(anchor,start)-1+i,j=((t+27)%28+28)%28,w=Math.floor(j/7)
      const weekly=main?base.weeks[w]:number*[.22,.25,.24,.29][w]
      const pulse=t>=-27&&t<=0?1:1+.14*Math.sin(Math.floor((t+27)/7)*2.7)+.06*Math.cos(t*.35)
@@ -35,7 +49,13 @@ export const ReportRange=(()=>{
    for(const [k,v] of Object.entries(base.totals)){
      if(additive.has(k)){
        const scale=['spend','instagramSpend','facebookSpend','watchHours'].includes(k)?100:1
-       daily[k]=Array.from({length},(_,i)=>countAt(v,i,scale,k===key))
+       if(k==='spend'&&ledgerEnd){
+         // Round each placement to paise first so that the displayed splits add up.
+         const {instagramSpend=0,facebookSpend=0}=base.totals
+         const other=Math.max(0,Math.round((v-instagramSpend-facebookSpend)*100)/100)
+         const parts=[instagramSpend,facebookSpend,other]
+         daily[k]=Array.from({length},(_,i)=>sum(parts.map(n=>countAt(n,i,scale))))
+       }else daily[k]=Array.from({length},(_,i)=>countAt(v,i,scale,k===key))
        totals[k]=sum(daily[k])
      }else if(['reach','viewers'].includes(k)){
        const factor=(base.totals[key]?totals[key]/base.totals[key]:length/28)
@@ -47,7 +67,7 @@ export const ReportRange=(()=>{
      totals.paidViews=totals.views-totals.organicViews
    }
    const ratio=base.totals[key]?totals[key]/base.totals[key]:0
-   if(channel==='ads')for(const k of ['instagramSpend','facebookSpend'])totals[k]=Math.round(base.totals[k]*ratio*unit)/unit
+   if(channel==='ads'&&!ledgerEnd)for(const k of ['instagramSpend','facebookSpend'])totals[k]=Math.round(base.totals[k]*ratio*unit)/unit
    const top=base.top.map(row=>Object.fromEntries(Object.entries(row).map(([k,v])=>{
      const scale=k==='spend'?100:1
      const part=channel==='ads'&&k==='chats'&&base.totals.chats?totals.chats/base.totals.chats:ratio

@@ -33,7 +33,7 @@ const mark=`<img class="agency" src="/media/smt.svg" alt="SetMyTrend">`
 const action=(op,label,style='',props='')=>`<button type="button" class="${style}" data-act="${h(op)}" ${props}>${label}</button>`
 const circle=(op,k,title)=>action(op,icon(k),'circle','aria-label="'+title+'" title="'+title+'"')
 const val=n=>n==null?'':n/100
-const money=n=>n==null?'Unavailable':new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:0,maximumFractionDigits:2}).format(n/100)
+const money=n=>n==null?'Unavailable':new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:n%100?2:0,maximumFractionDigits:2}).format(n/100)
 const sum=(a,key='amount')=>a.reduce((s,x)=>s+x[key],0)
 const num=n=>n.toLocaleString('en-IN')
 const showDate=(d,opts)=>new Date(d).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',...opts})
@@ -43,11 +43,15 @@ const time=d=>showDate(d,{hour:'numeric',minute:'2-digit',hour12:true}).toUpperC
 const fmt=d=>pretty(d)+' · '+time(d)+' IST'
 const dueDate=s=>showDate(s+'T12:00:00+05:30',{day:'numeric',month:'short',year:'numeric'})
 const tabs=['Overview','Calendar','Requests','Ads & spend','Billing','Insights']
+const routes=['','calendar','requests','ads','billing','performance']
+const linkedTab=()=>Math.max(0,routes.indexOf(location.hash.slice(1)))
 const glyph=['grid','calendar','chat','bars','bill','arrow']
 const names={scheduled:'Scheduled',changes:'Changes requested',review:'For approval',approved:'Approved'}
 let session='',ticket='',data=null,brand='',assets={},section=0,filter='All',day='',notice,seq=0,opened='',stopStrip,hasSignedIn=false
 const badge=(text,kind='')=>`<span class="badge ${kind}">${h(text)}</span>`
 const status=p=>badge(names[p.state],p.state)
+const needsReview=p=>p.state==='review'||p.state==='changes'
+let postFilter='all'
 const posts=()=>[...data.posts].sort((a,b)=>a.due-b.due)
 const platform=p=>p.platform==='instagram'?'Instagram':'Facebook'
 const social=p=>`<i class="social ${p.platform}">${icon(p.platform==='instagram'?'ig':'fb',14)}</i>`
@@ -96,7 +100,7 @@ function disconnect(){
 }
 async function signIn(code){
  const r=await request({op:'login',ticket,code,preview:founderPreview?'founder':embed||new URLSearchParams(location.search).get('preview')==='1'})
- session=r.session;brand=r.id;section=embed?1:founderPreview&&location.hash==='#billing'?4:0
+ session=r.session;brand=r.id;section=embed?1:linkedTab()
  stopStrip?.();stopStrip=null
  await refresh(true)
 }
@@ -122,7 +126,7 @@ async function refresh(force=false){
 }
 function header(){
  const who=data.email.split('@')[0].split(/[.\-+_]/).map(titleize).join(' ')
- const needs=data.posts.filter(p=>['changes','review'].includes(p.state)).length
+ const needs=data.posts.filter(needsReview).length
  const buttons=tabs.map((t,i)=>action('nav:'+i,icon(glyph[i])+`<span>${t}</span>`+(i===2&&needs?`<b>${needs}</b>`:''),section===i?'selected':'',section===i?'aria-current="page"':'')).join('')
  return `<header><div class="wrap mast"><div class="signature">${action('nav:0',mark,'brand-btn','aria-label="SetMyTrend overview"')}<span>${embed?h(data.brand):'Client portal'}</span></div>
   <nav aria-label="Client dashboard">${buttons}</nav>
@@ -149,19 +153,24 @@ function metric(name,value,sub,g,tab,accent=''){
  const text=`<span class="metric-label"><i class="metric-icon ${accent}">${icon(g,18)}</i>${name}${section===tab?'':icon('out',15)}</span><strong>${value}</strong><small>${sub}</small>`
  return section===tab?`<div class="metric">${text}</div>`:action('nav:'+tab,text,'metric')
 }
+function adPeriod(){
+ const month=data.tools?.reporting?.month||data.tools?.report?.month
+ return showDate(month?month+'-01T12:00:00+05:30':Date.now(),{month:'short',year:'numeric'})
+}
 function figures(){
  const {spend,budget,left,leads,paid,due,active,rate}=stats()
  const outstanding=data.bills.filter(b=>b.amount>sum(b.receipts)).length
- let metrics=metric('Ad spend',money(spend),active+' active ad'+(active===1?'':'s')+' this month','arrow',3,'rose')+
- metric(left<0?'Over budget':'Budget left',money(Math.abs(left)),budget?`${rate}% of ${money(budget)} used`:'No budget set','wallet',3,'sand')+
- metric('Leads',num(leads),leads?money(spend/leads)+' per lead':'No leads reported','people',3,'lilac')+
- metric('Balance due',money(due),outstanding?outstanding+' unpaid invoice'+(outstanding>1?'s':''):'No unpaid invoices','bill',4,'sage')
- if(section===3)metrics=metric('Ad spend',money(spend),active+' active ads','arrow',3,'rose')+
- metric(left<0?'Over budget':'Budget remaining',money(Math.abs(left)),money(budget)+' monthly budget','wallet',3,'sand')+
- metric('Prepaid funds',money(data.budget.prepaid),data.budget.prepaid==null?'Awaiting verification':'Confirmed by SMT','rupee',3,'sage')+
- metric('Leads',num(leads),leads?money(spend/leads)+' per lead':'No leads reported','people',3,'lilac')
- if(section===4)metrics=metric('Agency invoices',money(sum(data.bills)),data.bills.length+' invoices','bill',4,'sand')+
- metric('Total paid',money(paid),'Payments confirmed','check',4,'sage')+metric('Balance due',money(due),outstanding+' unpaid','wallet',4,'rose')
+ const balance=metric('Balance due',money(due),outstanding?outstanding+' unpaid invoice'+(outstanding>1?'s':''):'No unpaid invoices','bill',4,'sage')
+ let metrics
+ if(section===4){
+   metrics=metric('Agency invoices',money(sum(data.bills)),data.bills.length+' invoice'+(data.bills.length===1?'':'s'),'bill',4,'sand')+
+     metric('Total paid',money(paid),'Payments confirmed','check',4,'sage')+balance
+ }else{
+   metrics=metric('Ad spend',money(spend),active+' active ad'+(active===1?'':'s')+' · '+adPeriod(),'arrow',3,'rose')+
+     metric(left<0?'Over budget':'Budget left',money(Math.abs(left)),budget?`${rate}% of ${money(budget)} used`:'No budget set','wallet',3,'sand')+
+     metric('Leads',num(leads),leads?money(spend/leads)+' per lead':'No leads reported','people',3,'lilac')+
+     (section===3?metric('Prepaid funds',money(data.budget.prepaid),data.budget.prepaid==null?'Awaiting verification':'Confirmed by SMT','rupee',3,'sage'):balance)
+ }
  return `<div class="metrics surface">${metrics}</div>`
 }
 function hero(){
@@ -187,10 +196,26 @@ function heading(title,copy,extra=''){
 }
 function space(title,right=''){return `<div class="row between"><h2>${title}</h2>${right}</div>`}
 function empty(s){return `<p class="empty">${s}</p>`}
+const matchesState=(p,key)=>key==='all'||(key==='resolved'?!needsReview(p):p.state===key)
+function postCounts(items,view){
+ const options=view==='requests'?[['all','All requests'],['review','For approval'],['changes','Changes'],['resolved','Resolved']]:
+   [['all','All posts'],['scheduled','Scheduled'],['review','For approval'],['changes','Changes'],['approved','Approved']]
+ const counts=options.map(([key,label])=>({key,label,count:items.filter(p=>matchesState(p,key)).length}))
+ const summary=view==='overview'
+ if(summary&&!items.length)return ''
+ if(!summary&&postFilter!=='all'&&!counts.some(c=>c.key===postFilter&&c.count))postFilter='all'
+ return `<div class="post-counts ${summary?'compact':'surface'}" role="group" aria-label="${summary?'Open posts by status':'Filter by status'}">${counts.map(({key,label,count})=>{
+   if((summary&&(key==='all'||!count))||(key==='approved'&&!count))return ''
+   const content=`<b>${count}</b><span>${summary&&key==='changes'&&count===1?'Change':label}</span>`
+   if(summary)return action('nav:'+(['review','changes'].includes(key)?2:1)+':'+key,content+icon('next',13),key)
+   return action('post-filter:'+key,content,key,'aria-pressed="'+(postFilter===key)+'"'+(!count&&key!=='all'?' disabled':''))
+ }).join('')}</div>`
+}
 function upcoming(){
- const list=posts().slice(0,4)
+ const items=posts()
  return `<section class="surface block queue">${space('Upcoming content',action('nav:1','View all '+icon('out',15),'text-link'))}
- ${list.map(p=>action('post:'+p.id,`<span class="thumb">${art(p)}${social(p)}</span><span class="content-name"><strong>${h(p.title)}</strong><small>${platform(p)} ${p.kind==='reel'?'Reel':'post'} · ${fmt(p.due)}</small></span>${status(p)}${icon('next',17)}`,'queue-item')).join('')||empty('SMT has no upcoming posts for your brand.')}</section>`
+ ${postCounts(items,'overview')}
+ ${items.slice(0,4).map(p=>action('post:'+p.id,`<span class="thumb">${art(p)}${social(p)}</span><span class="content-name"><strong>${h(p.title)}</strong><small>${platform(p)} ${p.kind==='reel'?'Reel':'post'} · ${fmt(p.due)}</small></span>${status(p)}${icon('next',17)}`,'queue-item')).join('')||empty('SMT has no upcoming posts for your brand.')}</section>`
 }
 function channels(){
  const palette=['#ef7989','#35333c','#b3a5cf'],{spend}=stats()
@@ -210,13 +235,42 @@ function breakdown(overview=false){
  ${space('Ad spend',overview?circle('nav:3','out','Open ad performance'):'')}
  <div class="donutarea">
   <div class="donut"><svg viewBox="0 0 130 130" aria-hidden="true" fill="none" stroke-width="12"><circle cx="65" cy="65" r="55" stroke="#efeeec"/>${arcs}</svg>
-  <div><small>${showDate(Date.now(),{month:'long'})}</small><b>${money(spend)}</b></div></div>
+  <div><small>${adPeriod()}</small><b>${money(spend)}</b></div></div>
   <div class="legend">${channels().map(c=>`<div><small><i style="--dot:${c.color}"></i>${c.name}</small><strong>${money(c.total)}</strong> <span>${Math.round(c.percent)}%</span></div>`).join('')}</div>
  </div>
  <div class="row between prepaid"><span>${icon('wallet',17)} Prepaid funds</span><b>${money(data.budget.prepaid)}</b></div></section>`
 }
+const clientReports=()=>data.reports?.filter(r=>r.id===brand)||[]
+function channelSummary(adsOnly=false){
+ const summary=window.SMTReports?.highlights?.(clientReports()[0],adsOnly?['ads']:undefined)
+ if(!summary)return ''
+ const {dates,entries}=summary
+ const target=adsOnly?'insight:ads':'nav:5'
+ const label=adsOnly?'Meta Ads insights':'Channel insights'
+ const sample=entries.some(c=>c.sample)
+ return `<section class="surface block channel-summary${adsOnly?' ads-only':''}">
+   ${space(label,action(target,(adsOnly?'Details ':'View all ')+icon('out',15),'text-link'))}
+   <small class="range-stamp">${dates}${sample?' · Sample data':''}</small>
+   <div class="channel-grid">${entries.map(({key,logo,name,metrics})=>{
+     const rows=adsOnly?metrics:metrics.slice(0,1)
+     const values=rows.map(m=>`<span><strong>${m.value}</strong><small>${m.label}</small></span>`).join('')
+     const title=adsOnly?'':`<span class="channel-label">${logo}${name}${icon('out',15)}</span>`
+     return action('insight:'+key,title+(values||'<small>No data for these dates</small>'),'channel-card '+key)
+   }).join('')}</div></section>`
+}
+function insights(){
+ const {spend,left,leads}=stats()
+ const snapshot=[['Ad spend',money(spend)],[left<0?'Over budget':'Budget left',money(Math.abs(left))],['Leads',num(leads)],['Cost per lead',leads?money(spend/leads):'—']]
+ return heading('Insights','Compare your channels and download a report for the selected dates.')+
+ `<div id="analytics"></div>
+ <section class="surface block monthly-ads">
+   ${space('Monthly ad budget',action('nav:3','Ads &amp; spend '+icon('out',15),'text-link'))}
+   <small class="range-stamp">${adPeriod()} · Monthly totals stay fixed when you change the report dates.</small>
+   <div class="channel-grid">${snapshot.map(([label,value])=>`<div><small>${label}</small><strong>${value}</strong></div>`).join('')}</div>
+ </section>`
+}
 function overview(){
- return figures()+reminderList()+`<div class="split">${upcoming()}${breakdown(true)}</div>`
+ return figures()+reminderList()+`<div class="split">${upcoming()}${breakdown(true)}</div>`+channelSummary()
 }
 function filters(choices){
  return `<div class="filters">${choices.map(x=>action('filter:'+x,x,filter===x?'chosen':'','aria-pressed="'+(filter===x)+'"')).join('')}</div>`
@@ -225,10 +279,13 @@ function calendar(){
  const items=posts().filter(p=>filter==='All'||platform(p)===filter)
  const days=[...new Set(items.map(x=>iso(x.due)))]
  if(!days.includes(day))day=''
- const shown=items.filter(p=>!day||iso(p.due)===day)
+ const dated=items.filter(p=>!day||iso(p.due)===day)
+ const counts=postCounts(dated,'calendar')
+ const shown=dated.filter(p=>matchesState(p,postFilter))
  return (embed?'':heading('Content calendar',founderPreview?'Read-only preview · All times in India.':'Preview upcoming posts and send feedback to SMT. All times are in India.'))+
  `<div class="toolbar">${filters(['All','Instagram','Facebook'])}
  <div class="dates">${icon('calendar',16)}<select id="day" aria-label="Filter dates"><option value="">All dates</option>${days.map(s=>`<option value="${s}" ${day===s?'selected':''}>${dueDate(s)}</option>`).join('')}</select>${icon('down',15)}</div></div>
+ ${counts}
  <div class="cards">${shown.map(p=>`<article class="postcard surface">
    ${action('post:'+p.id,art(p)+`<span class="format">${social(p)}${platform(p)} · ${p.kind==='reel'?'Reel':'Post'}</span>${p.kind==='reel'?`<span class="play-button">${icon('play',22)}</span>`:''}`,'poster','aria-label="Preview '+h(p.title)+'"')}
    <div class="postcopy">${status(p)}<h3>${h(p.title)}</h3><small>${icon('clock',15)}${fmt(p.due)}</small>
@@ -239,21 +296,32 @@ function calendar(){
  <p class="note">${founderPreview?'Read-only preview. Send internal requests from Clients on the founder dashboard.':'Only SMT can edit or publish. Requesting changes puts a post on hold until you approve the revision.'}</p>`
 }
 function requests(){
- const list=posts().filter(p=>p.history.length).sort((a,b)=>b.history.at(-1).at-a.history.at(-1).at)
- return (founderPreview?heading('Client requests','Read the feedback shared with SMT.'):heading('My requests','Track your feedback and review the latest version.'))+reminderList()+
- `<div class="thread-list">${list.map(p=>`<article class="surface thread">${art(p)}<div>
-  <div class="row between"><h3>${h(p.title)}</h3>${status(p)}</div>
-  <small>${platform(p)} · Version ${p.revision} · ${fmt(p.history.at(-1).at)}</small>
-  <p>${h(p.history.at(-1).body)}</p>
-  ${action('post:'+p.id,(p.state==='review'?'Review revision':'View discussion')+icon('go',16),p.state==='review'?'primary':'outline')}</div></article>`).join('')||
-  `<div class="surface block centered"><h3>No requests yet</h3><p>${founderPreview?'Client feedback will appear here.':'Open a scheduled post and choose Preview &amp; feedback to send your first request.'}</p>${action('nav:1','View calendar','primary')}</div>`}</div>`
+ const latest=p=>p.history.at(-1)
+ const list=posts().filter(p=>needsReview(p)||p.history.length)
+   .sort((a,b)=>Number(needsReview(b))-Number(needsReview(a))||(latest(b)?.at||0)-(latest(a)?.at||0))
+ const title=founderPreview?'Client requests':'My requests'
+ const open=list.filter(needsReview).length
+ const headingText=open?open+' open · '+(founderPreview?'Track approvals and client feedback.':'Review a post or track your feedback.'):'No open requests.'
+ const top=heading(title,headingText,action('nav:1','Calendar '+icon('out',16),'outline'))
+ if(!list.length)return top+`<div class="surface block centered"><h3>No requests yet</h3><p>${founderPreview?'Client feedback will appear here.':'Open a scheduled post and choose Preview &amp; feedback to send your first request.'}</p></div>`
+ const counts=postCounts(list,'requests')
+ return top+counts+`<div class="thread-list">${list.filter(p=>matchesState(p,postFilter)).map(p=>{
+   const last=latest(p),reminder=data.tools?.reminders?.find(r=>r.id===p.id)
+   const label=p.state==='review'?(founderPreview?'View post':'Review post'):'View discussion'
+   return `<article class="surface thread">${art(p)}<div>
+    <div class="row between"><h3>${h(p.title)}</h3>${status(p)}</div>
+    <small>${platform(p)} · Version ${p.revision} · ${fmt(p.due)}</small>
+    ${reminder?`<small>${h(reminder.status)}</small>`:''}
+    <p>${last?`<small>${h(last.actor)} · ${fmt(last.at)}</small>${h(last.body)}`:p.state==='review'?'Ready for approval.':'SMT is reviewing the requested changes.'}</p>
+    ${action('post:'+p.id,label+icon('go',16),p.state==='review'?'primary':'outline')}</div></article>`
+ }).join('')}</div>`
 }
 function ads(){
  const {budget,rate,spend,active}=stats(),results=data.ads.filter(a=>filter==='All'||a.status===filter)
  const total=sum(data.ads,'impressions')
  const r=data.tools?.reporting
  const source=r?.at?[r.warning,r.month,r.source,'INR','Imported '+fmt(r.at)].filter(Boolean).join(' · '):showDate(Date.now(),{month:'long',year:'numeric'})+' · Sample results in INR'
- return heading('Ads &amp; spend',source,action('report',icon('download')+'Export CSV','dark'))+figures()+summaryPanel()+
+ return heading('Ads &amp; spend',h(source),action('report',icon('download')+'Export CSV','dark'))+figures()+
  `<div class="split ads-layout">${breakdown()}
  <section class="surface block budget">${space('Budget used',badge(rate+'%','neutral'))}
  <strong class="big-number">${money(spend)} <small>of ${money(budget)}</small></strong>
@@ -265,7 +333,7 @@ function ads(){
  <div class="ad-row captions"><span>Advertisement</span><span>Status</span><span>Spend</span><span>Impressions</span><span>Leads</span><span>Cost per lead</span></div>
  ${results.map(a=>`<div class="ad-row"><div class="advert"><b>${h(a.ad)}</b><small>${a.platform}</small></div>
  ${badge(a.status,a.status==='Active'?'approved':a.status==='In review'?'changes':'neutral')}
- ${[['Spend',money(a.spend)],['Impressions',num(a.impressions)],['Leads',num(a.leads)],['Cost per lead',a.leads?money(a.spend/a.leads):'—']].map(([name,value])=>`<div><small>${name}</small>${value}</div>`).join('')}</div>`).join('')||empty('No ads to show.')}</section>`
+ ${[['Spend',money(a.spend)],['Impressions',num(a.impressions)],['Leads',num(a.leads)],['Cost per lead',a.leads?money(a.spend/a.leads):'—']].map(([name,value])=>`<div><small>${name}</small>${value}</div>`).join('')}</div>`).join('')||empty('No ads to show.')}</section>`+channelSummary(true)+summaryPanel()
 }
 function billing(){
  return heading('Billing','Agency fees and receipts. Ad spend is reported separately.')+figures()+
@@ -306,12 +374,12 @@ function openPost(id){
  dialog.showModal()
 }
 function closePost(){
- if(location.hash.startsWith('#post/'))history.replaceState(null,'',location.pathname+location.search)
+ if(location.hash.startsWith('#post/'))writeTabHash()
  dialog.close();dialog.innerHTML='';opened=''
 }
-function render(animate=false){
+function render(animate=false,channel){
  const item=document.activeElement?.dataset?.act
- const content=[overview,calendar,requests,ads,billing,()=>heading('Performance','Explore your social channels and ad results.')+'<div id="analytics"></div>'][section]()
+ const content=[overview,calendar,requests,ads,billing,insights][section]()
  const first=section===0
  const overlay=first?hero():''
  document.title=data.brand+' · '+tabs[section]+' | SetMyTrend'
@@ -319,7 +387,7 @@ function render(animate=false){
  ${header()}${overlay}
  <main class="wrap" id="view" tabindex="-1">${content}</main>
  <footer class="wrap"><span>SetMyTrend · Client portal</span><span>Local demo · Sample data</span></footer></div>`
- if(section===5)window.SMTReports.mount(data.reports,{client:true})
+ if(section===5)window.SMTReports.mount(clientReports(),{client:true,channel})
  if(animate&&first&&entry.hidden)typeLine($('.welcome .topline span'),$('.welcome .topline span').textContent,130)
  if(!animate&&item)Array.from(shell.querySelectorAll('[data-act]')).find(el=>el.dataset.act===item)?.focus({preventScroll:true})
  bindGallery()
@@ -354,11 +422,26 @@ function bindGallery(){
  fan.onpointercancel=fan.onpointerup
  fan.addEventListener('click',e=>{if(suppress)e.stopPropagation()},true)
 }
-function navigate(index){
- if(index===5||location.hash==='#performance')history.replaceState(null,'',location.pathname+location.search+(index===5?'#performance':''))
- section=index;filter='All';day=''
- render(true);window.scrollTo(0,0)
+function setTab(index,push=false){
+ section=index;filter='All';day='';postFilter='all'
+ writeTabHash(push)
 }
+function writeTabHash(push=false){
+ if(embed)return
+ const hash=routes[section]?'#'+routes[section]:''
+ if(location.hash!==hash)history[push?'pushState':'replaceState'](null,'',location.pathname+location.search+hash)
+}
+function navigate(index,channel,selected='all'){
+ setTab(index,true)
+ postFilter=selected
+ render(true,channel);window.scrollTo(0,0)
+}
+window.addEventListener('hashchange',()=>{
+ if(!data||embed||location.hash.startsWith('#post/'))return
+ if(dialog.dataset.busy)return
+ if(dialog.open)closePost()
+ if(linkedTab()!==section)navigate(linkedTab())
+})
 async function save(op,message){
  if(!opened||!session||dialog.dataset.busy)return
  dialog.dataset.busy='yes'
@@ -366,7 +449,7 @@ async function save(op,message){
  buttons.forEach(b=>b.disabled=true)
  try{
    await request({op,session,message,id:opened,version:data.version,mark:op==='feedback'?pendingMark:null})
-   closePost();section=2;filter='All';day=''
+   closePost();setTab(2);window.scrollTo(0,0)
    await refresh(true)
    say(op==='approve'?'Revision approved. Back on schedule.':'Change requested. Publishing is on hold.')
  }finally{delete dialog.dataset.busy;buttons.forEach(b=>b.disabled=false)}
@@ -387,7 +470,9 @@ document.addEventListener('click',async e=>{
  try{
    switch(op){
     case 'account':toggleMenu($('#menu').hidden);break
-    case 'nav':navigate(Number(v));break
+    case 'nav':navigate(Number(v),undefined,i);break
+    case 'insight':navigate(5,v);break
+    case 'post-filter':postFilter=v;render();break
     case 'sample':{
       const f=$('#signin')
       ticket='';f.elements.email.value=sample[v];f.elements.email.readOnly=false
@@ -397,7 +482,7 @@ document.addEventListener('click',async e=>{
       break
     }
     case 'reset-code':ticket='';$('#code').innerHTML='';$('#signin input').readOnly=false;$('#signin input').focus();$('#signin button[type=submit]').innerHTML='Get demo code '+icon('go');break
-    case 'filter':filter=v;day='';render(false);break
+    case 'filter':filter=v;day='';postFilter='all';render(false);break
     case 'post':openPost(v);break
     case 'close':closePost();refresh();break
     case 'approve':await save('approve');break
@@ -411,7 +496,7 @@ document.addEventListener('click',async e=>{
    }
  }catch(e){if(dialog.open)dialog.querySelector('.error').textContent=e.message;else say(e.message)}
 })
-document.addEventListener('change',e=>{if(e.target.id==='day'){day=e.target.value;render();$('#day').focus({preventScroll:true})}})
+document.addEventListener('change',e=>{if(e.target.id==='day'){day=e.target.value;postFilter='all';render();$('#day').focus({preventScroll:true})}})
 dialog.addEventListener('cancel',e=>{e.preventDefault();if(!dialog.dataset.busy)closePost()})
 document.addEventListener('submit',async e=>{
  e.preventDefault()

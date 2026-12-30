@@ -85,7 +85,7 @@ function sampleReports(c,end){
    instagram:sample({views,reach:n(71500),interactions:n(3850),visits:n(2340),follows:n(378),unfollows:n(29),clicks:n(486),organicViews:n(95840),paidViews:views-n(95840),followers:n(5820)},top(1),[.18,.25,.2],{city,age:'25–34'}),
    facebook:sample({views:fb,viewers:n(37200),interactions:n(1742),visits:n(1230),follows:n(215),unfollows:n(11),clicks:n(313),organicViews:n(30700),paidViews:fb-n(30700),followers:n(2960)},top(.56),[.28,.22,.31],{city,age:'35–44'}),
    youtube:sample({views:n(26940),engaged:n(14020),watchHours:n(94),subscribers:n(87),seconds:21,likes:n(682),shares:n(70),comments:n(32),ctr:4.6,retention:69,subscribersTotal:n(740)},titles.map((title,i)=>({title,views:n([9500,6250,3580][i]),subscribers:n([37,25,11][i])})),[.21,.32,.14],{city,age:'25–34',source:'Shorts feed',share:73}),
-   ads:sample({spend:moneyTotal,chats:chats.reduce((a,b)=>a+b,0),impressions:c.impressions,reach:Math.round(c.impressions*.54),instagramSpend:cost('Instagram'),facebookSpend:cost('Facebook'),clicks:Math.round(c.impressions*.014)},ads.slice(0,3),[.22,.26,.24],{source:'Instagram Reels',share:48,age:'25–34'})
+   ads:sample({spend:moneyTotal,chats:chats.reduce((a,b)=>a+b,0),impressions:c.impressions,reach:Math.round(c.impressions*.54),instagramSpend:cost('Instagram'),facebookSpend:cost('Facebook'),clicks:Math.round(c.impressions*.014)},ads.slice(0,3),[.22,.26,.24],{ledgerEnd:c.reporting?.warning?undefined:date(),source:'Instagram Reels',share:48,age:'25–34'})
  }}
 }
 function reportSources(studio,brand){

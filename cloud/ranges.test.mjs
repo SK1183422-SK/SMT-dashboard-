@@ -55,3 +55,28 @@ test('Legacy 28-day weeks and new intervals with matching end dates coexist',()=
  assert.equal(read(data,'2024-01-08','2024-01-21').totals.views,50)
  assert.equal(read(data,'2024-01-08','2024-01-09'),undefined)
 })
+
+test('Demo Meta Ads reconciles with the monthly campaign totals and each daily slice',()=>{
+ const totals={spend:9651.30,instagramSpend:6300.56,facebookSpend:3350.74,impressions:299181,chats:1016}
+ for(const ledgerEnd of ['2024-02-29','2025-01-01','2026-12-30']){
+   const start=ledgerEnd.slice(0,7)+'-01',end=R.offset(ledgerEnd,-1)
+   const ads={kind:'Sample',top:[],totals,weeks:[2000,2200,2400,3051.30],ledgerEnd}
+   const item={periods:[{start:R.offset(end,-27),end,channels:{ads}}]}
+   const range=(a,b)=>R.report(item,'ads',a,b)
+   const month=range(start,ledgerEnd)
+   assert.deepEqual(month.totals,totals)
+   const overlap=range(R.offset(start,-2),ledgerEnd)
+   const {spend,instagramSpend,facebookSpend}=overlap.daily
+   assert.deepEqual(spend,instagramSpend.map((v,i)=>R.sum([v,facebookSpend[i]])))
+   for(const key of Object.keys(totals)){
+     assert.equal(R.sum(overlap.daily[key].slice(2)),totals[key])
+     assert.equal(range(ledgerEnd,ledgerEnd).totals[key],month.daily[key].at(-1))
+   }
+ }
+})
+
+test('A partial imported Meta Ads period cannot stand in for a monthly total',()=>{
+ const item={periods:[{start:'2026-12-10',end:'2026-12-12',channels:{ads:{kind:'Imported',totals:{spend:325.55}}}}]}
+ assert.equal(R.report(item,'ads','2026-12-01','2026-12-30'),undefined)
+ assert.equal(R.report(item,'ads','2026-12-10','2026-12-12').totals.spend,325.55)
+})

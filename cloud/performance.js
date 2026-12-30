@@ -116,22 +116,38 @@ window.SMTReports=(()=>{
    }
    box.showModal()
  }
- function draw(){
-   const root=document.getElementById('analytics')
-   if(!root)return
-   if(!reportSet.length){root.innerHTML='<p class="rp-panel">No assigned client reports yet.</p>';return}
-   const item=reportSet.find(r=>r.id===brand)||reportSet[0]
-   brand=item.id
+ function selectedPeriod(item,client=false){
    const periods=options(item),now=ReportRange.today()
    if(!mode){
      const first=item.periods[0]
-     mode=periods.find(p=>p[0].startsWith('saved:'))?.[0]||'28'
+     mode=periods.find(p=>p[0].startsWith('saved:'))?.[0]||(client&&first?.channels.ads?.ledgerEnd?'month':'28')
      if(first&&!first.channels[channel])channel=Object.keys(first.channels)[0]||channel
    }
    const preset=periods.find(p=>p[0]===mode)
    if(preset?.[2]){start=preset[2];end=preset[3]}
    if(!ReportRange.valid(start,end)){mode='28';start=ReportRange.offset(now,-28);end=ReportRange.offset(now,-1)}
    if(!preset)mode='custom'
+   return {periods,now}
+ }
+ // Overview and Ads use the same calendar, missing-data rules and formatting as Insights.
+ function highlights(item,channels=Object.keys(names)){
+   if(!item)return
+   selectedPeriod(item,true)
+   return {dates:range(start,end),entries:channels.map(key=>{
+     const row=ReportRange.report(item,key,start,end)
+     const totals=expand(row?.totals)
+     const measures=keys[key].filter(k=>totals[k]!=null).slice(0,4)
+     return {key,name:names[key],logo:logo(key),sample:row?.kind==='Sample',
+       metrics:measures.map(k=>({key:k,label:labels[k],value:fmt(k,totals[k])}))}
+   })}
+ }
+ function draw(){
+   const root=document.getElementById('analytics')
+   if(!root)return
+   if(!reportSet.length){root.innerHTML='<p class="rp-panel">No assigned client reports yet.</p>';return}
+   const item=reportSet.find(r=>r.id===brand)||reportSet[0]
+   brand=item.id
+   const {periods,now}=selectedPeriod(item,context.client)
    const row=ReportRange.report(item,channel,start,end)
    const n=ReportRange.days(start,end)
    root.className='rp'
@@ -241,6 +257,7 @@ window.SMTReports=(()=>{
  function mount(rows,options={}){
    context=options
    reportSet=rows||[]
+   if(Object.hasOwn(names,options.channel))channel=options.channel
    draw()
  }
 
@@ -326,5 +343,5 @@ window.SMTReports=(()=>{
    }
    poll()
  }
- return {mount}
+ return {mount,highlights}
 })()

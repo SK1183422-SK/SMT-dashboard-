@@ -54,7 +54,7 @@ const portal=adapt('client/portal.js',[
  brand=document.documentElement.dataset.brand
  if(!brand){login();return}
  session='signed-in'
- section=location.hash==='#performance'?5:founderPreview&&location.hash==='#billing'?4:0
+ section=linkedTab()
  await refresh(true)
 }
 start()`]
