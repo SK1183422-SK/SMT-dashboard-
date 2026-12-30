@@ -137,6 +137,8 @@ async function makeClientPDF(op,id,idx){
   ;['Metric',info.month,info.previousMonth,'Change'].forEach((s,i)=>write([48,185,326,465][i],219,s,10,bold,grey))
   reportMetrics().forEach((v,i)=>[v.name,v.now,v.previous,v.delta].forEach((s,k)=>write([48,185,326,465][k],253+30*i,s,11,k===0?bold:regular)))
   write(38,344,info.samplePrior?'Previous period uses an illustrative sample.':'Changes use the previous recorded month. Missing data is excluded.',10,regular,grey)
+  const source=record.tools.reporting
+  if(source?.at)write(38,360,[source.warning,source.month,source.source,'Imported '+new Date(source.at).toISOString().slice(0,16).replace('T',' ')+' UTC'].filter(Boolean).join('  /  '),10,regular,grey)
   const budget=record.budget
   write(38,386,'Budget remaining',12,bold);write(180,386,inr(budget.agreed-stats().spend),12)
   write(313,386,'Prepaid funds',12,bold);write(427,386,budget.prepaid==null?'Unverified':inr(budget.prepaid),12)
@@ -159,6 +161,11 @@ async function makeClientPDF(op,id,idx){
   write(53,462,inr(receipt?.amount??b.amount),26,bold)
   write(38,545,'Total received   '+inr(sum(b.receipts,'amount')),13)
   write(38,576,'Outstanding   '+inr(b.amount-sum(b.receipts,'amount')),15,bold)
+  const revision=!receipt&&record.tools.adjustments?.find(row=>row.invoice===b.id)
+  if(revision){
+   write(38,681,'Revision '+revision.revision+'   /   '+revision.date+'   /   Previously '+inr(revision.before),12,bold)
+   await prose(revision.reason,38,701,515,12,4)
+  }
   write(38,627,'Meta ad spend is separate. This demo document has no payment or tax validity.',11,regular,grey)
  }
  box(38,798,519,1,soft);write(38,818,'SetMyTrend    /    Fictional review data    /    '+record.brand,10,regular,grey)

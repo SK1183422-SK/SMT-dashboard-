@@ -32,10 +32,11 @@ const portal=adapt('client/portal.js',[
  <button type="submit" class="primary wide">Open dashboard \${icon('go')}</button>
  <div class="error" role="alert">\${h(message)}</div>
  </form><small>Fictional client data. Use only the key assigned to you.</small></section>`],
- [/async function signIn\(code\)[\s\S]*?\n}\n/,`async function enter(key){
- const res=await fetch('/enter',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:key.trim()})})
+ [/async function signIn\(code\)[\s\S]*?\n}\n/,`async function enter(key,otp){
+ const res=await fetch('/enter',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:key.trim(),otp})})
  const result=await res.json()
  if(!res.ok)throw Error(result.error||'Sign-in failed.')
+ if(result.challenge){factorForm(result);return}
  location.replace(result.path)
 }
 `],
@@ -61,7 +62,7 @@ start()`]
    .replaceAll('Raise requests from the founder dashboard.','Manage requests from the staff dashboard.')
    .replaceAll('Send internal requests from Clients on the founder dashboard.','Return to Clients to manage requests.')
    .replaceAll('To raise an internal request, select this post on the founder’s Clients tab.','Return to Clients to manage this post.')
-const scripts={'/app.js':staff,'/portal.js':portal}
+const scripts={'/app.js':staff+'\n'+read('cloud/directory.js'),'/portal.js':portal+'\n'+read('cloud/factor.js')}
 for(const js of Object.values(scripts))new Function(js)
 const staffHtml=read('roles/index.html')
 const portalHtml=read('client/index.html').replace('<html lang="en-IN">','<html lang="en-IN" data-brand="__BRAND__" data-preview="__PREVIEW__" data-studio="yes">')
@@ -70,13 +71,14 @@ const sqlText={schema:read('fixtures/schema.sql'),sample:read('fixtures/sample.s
 const scriptsData=JSON.stringify({staffHtml,portalHtml,manifest,scripts})
 const fixture=examples().fixture
 if(!fixture.contacts.every(c=>c.email.endsWith('@example.test')))throw Error('Unexpected fixture')
-const functions=['approval/model.mjs','workspace.mjs','roles/insights.mjs','roles/planning.mjs','roles/data.mjs','cloud/share.mjs'].map(path=>read(path)
+const functions=['approval/model.mjs','workspace.mjs','roles/insights.mjs','roles/channels.mjs','roles/planning.mjs','roles/data.mjs','cloud/share.mjs','cloud/people.mjs','cloud/delivery.mjs'].map(path=>read(path)
   .replace(/^import .*$/gm,'').replace(/^export /gm,'')).join('\n')
 const bundle=[
  'const {staffHtml,portalHtml,manifest,scripts}='+scriptsData+';',
  'const sqlText='+JSON.stringify(sqlText)+',sql=name=>sqlText[name];',
  'const randomUUID=()=>crypto.randomUUID();',
  'const examples=()=>({fixture:'+JSON.stringify(fixture)+'});',
+ "const OTPAuth=(()=>{const exports={},module={exports};\n"+read('node_modules/otpauth/dist/otpauth.umd.min.js')+"\nreturn exports})();",
  functions,
  read('cloud/worker.mjs')
 ].join('\n')

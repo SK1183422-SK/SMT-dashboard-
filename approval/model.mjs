@@ -138,7 +138,7 @@ export function createDemo(seed) {
         for(const m of [sessions,codes])for(const [key,v] of m)if(v.email===c.email)m.delete(key)
         detail=(c.enabled?'Restored':'Revoked')+' access · '+c.email
       }else if(op==='create'){
-        const p={...schedule(),id:uid(),brand:b.brand,title:clean(input.title,90),revision:1,state:'scheduled',history:[]}
+        const p={...schedule(),id:uid(),brand:b.brand,title:clean(input.title,90),revision:1,state:'review',history:[]}
         b.posts.push(p);detail='Scheduled · '+p.title
       }else if(op==='revise'){
         ensurePost()
@@ -149,7 +149,7 @@ export function createDemo(seed) {
         for(const task of db.tasks)if(task.post===post.id)task.done=1
         record(post,'Revision sent',msg)
       }else if(op==='publish'){
-        ensurePost();must(['approved','scheduled'].includes(post.state),'Publishing is on hold.')
+        ensurePost();must(post.state==='approved'&&(input.revision===undefined||input.revision===post.revision),'Publishing is on hold.')
         post.state='published';record(post,'Publication simulated','No content was sent to Meta.')
       }else if(op==='budget'){
         b.budget={agreed:number(input.agreed),prepaid:input.prepaid==null?null:number(input.prepaid)}

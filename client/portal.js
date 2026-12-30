@@ -235,6 +235,7 @@ function calendar(){
    ${action('post:'+p.id,(founderPreview?'View post':p.state==='changes'?'View discussion':p.state==='review'?'Review revision':'Preview & feedback')+icon('go',16),'outline wide '+(p.state==='review'?'primary':''))}</div>
  </article>`).join('')}</div>
  ${shown.length?'':empty('No upcoming posts match this view.')}
+ ${data.tools?.simulations?.length?`<section class="surface block"><h2>Completed rehearsals</h2><p class="note">These demo posts were never sent to Facebook or Instagram.</p>${data.tools.simulations.map(r=>`<p>${h(r.title)} · v${r.revision} · ${fmt(r.completed)}</p>`).join('')}</section>`:''}
  <p class="note">${founderPreview?'Read-only preview. Send internal requests from Clients on the founder dashboard.':'Only SMT can edit or publish. Requesting changes puts a post on hold until you approve the revision.'}</p>`
 }
 function requests(){
@@ -250,7 +251,9 @@ function requests(){
 function ads(){
  const {budget,rate,spend,active}=stats(),results=data.ads.filter(a=>filter==='All'||a.status===filter)
  const total=sum(data.ads,'impressions')
- return heading('Ads &amp; spend',showDate(Date.now(),{month:'long',year:'numeric'})+' · Sample results in INR',action('report',icon('download')+'Export CSV','dark'))+figures()+summaryPanel()+
+ const r=data.tools?.reporting
+ const source=r?.at?[r.warning,r.month,r.source,'INR','Imported '+fmt(r.at)].filter(Boolean).join(' · '):showDate(Date.now(),{month:'long',year:'numeric'})+' · Sample results in INR'
+ return heading('Ads &amp; spend',source,action('report',icon('download')+'Export CSV','dark'))+figures()+summaryPanel()+
  `<div class="split ads-layout">${breakdown()}
  <section class="surface block budget">${space('Budget used',badge(rate+'%','neutral'))}
  <strong class="big-number">${money(spend)} <small>of ${money(budget)}</small></strong>
@@ -274,6 +277,7 @@ function billing(){
  <div><h3>${h(b.service)}</h3><small>${h(b.title)} · Due ${dueDate(b.due)}</small></div>
  ${badge(!balance?'Paid':balance===b.amount?'Payment due':'Partly paid',balance?'changes':'approved')}
  <div class="amount"><b>${money(b.amount)}</b><small>${money(balance)} outstanding</small></div></div>
+ ${(data.tools?.adjustments||[]).filter(r=>r.invoice===b.id).map(r=>`<p class="invoice-change"><b>Revision ${r.revision} · ${dueDate(r.date)}</b> · ${money(r.before)} → ${money(r.amount)}<br>${h(r.reason)}</p>`).join('')}
  <div class="row invoice-files">
  ${action('pdfbill:'+b.id,icon('download',16)+'Invoice PDF','soft-light')}
  ${b.receipts.map((r,i)=>action('pdfreceipt:'+b.id+':'+i,icon('download',16)+'Receipt PDF · '+money(r.amount),'soft-light')).join('')}${action('doc:'+b.id,icon('download',16)+'Invoice HTML','outline')}
@@ -297,7 +301,7 @@ function openPost(id){
  ${p.history.map(m=>`<div class="message"><b>${h(m.event)}</b><small>${h(m.actor)} · v${m.revision} · ${fmt(m.at)}${markLabel(m.mark)}</small><p>${h(m.body)}</p></div>`).join('')}
  ${markTools(p)}
  ${founderPreview?'<div class="hold">Read-only preview. To raise an internal request, select this post on the founder’s Clients tab.</div>':p.state==='changes'?'<div class="hold">SMT has your feedback. Publishing is on hold until you approve a revision.</div>':`<form id="feedback"><label>Your feedback for SMT<textarea name="message" placeholder="Suggest a change to the caption, creative or time…" required maxlength="800"></textarea></label>
- <div class="row">${p.state==='review'?action('approve',icon('check',17)+'Approve revision','primary'):''}<button type="submit" class="${p.state==='review'?'outline':'primary'}">Request changes ${icon('go',17)}</button></div></form>`}
+ <div class="row">${p.state==='review'?action('approve',icon('check',17)+'Approve post','primary'):''}<button type="submit" class="${p.state==='review'?'outline':'primary'}">Request changes ${icon('go',17)}</button></div></form>`}
  <div class="sync error" role="alert"></div></article></div>`
  dialog.showModal()
 }

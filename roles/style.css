@@ -605,3 +605,8 @@ button.focus-row:hover>svg{color:#a63153;transform:translateX(2px)}
  nav button.selected:last-child{background:#fff;color:#1f1e21}
 }
 @media(max-width:395px){nav button svg{display:none}}
+
+dialog label.import-confirm{display:flex;flex-direction:row;align-items:center;gap:9px}
+dialog .import-confirm input{width:17px;height:17px;flex-shrink:0}
+#one-code{font:600 15px ui-monospace,monospace;width:100%;margin:6px 0;letter-spacing:.01em}
+.planning .plan-label,.planning .table td{overflow-wrap:anywhere}

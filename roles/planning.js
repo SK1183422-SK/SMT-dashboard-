@@ -18,6 +18,8 @@ function planStrip(){
 function toolPage(){
  const tabs=manager?['Deadlines','Capacity & time','Publishing','Client reports']:['Cash forecast','Profitability','Retention','Launch checks']
  const views=manager?[deadlinesView,capacityView,issuesView,reportsView]:[cashView,profitView,retentionView,checksView]
+ if(state.access){tabs.push('People & access');views.push(peopleView)}
+ if(!views[planningTab])planningTab=0
  return `<div class="tool-tabs">${tabs.map((t,i)=>btn('toolTab:'+i,t+(manager&&i===2?' · '+state.plan.issues.filter(r=>inTeam(r)&&!r.resolved).length:''),i===planningTab?'primary':'outline')).join('')}</div><div class="planning">${views[planningTab]()}</div>`
 }
 function deadlinesView(){
@@ -43,9 +45,26 @@ function capacityView(){
  return block('Next seven days',detail('Open estimates through '+pretty(state.plan.end)+', including overdue work. Edit estimates under Deadlines. Recorded time is used for client cost calculations.')+`<div class="load-grid">${rows}</div>`,btn('assign',ic('assign')+' Assign client','outline mini'))+
  block('Time recorded',grid(['Client','Team member','Work','Date','Hours','Action'],state.plan.time.filter(inTeam).map(r=>[h(clientName(r)),h(person(r.owner)),h(r.title),r.date,r.hours,removeEntry('time',r.id)])),planButton('logTime','Log time'))
 }
+function deliveryView(){
+ if(!state.deliveries)return ''
+ const active=clients().flatMap(c=>c.posts.filter(p=>p.state==='approved').map(p=>{
+   const row=state.deliveries.find(r=>r.client===c.id&&r.post===p.id&&r.revision===p.revision)
+   const queued=row?.status==='Queued',retry=row?.status==='Failed'
+   const action=!queued&&!retry&&p.due<=Date.now()?btn('revise:'+c.id+':'+p.id,'Reschedule','outline mini'):
+     btn((queued?'holdDelivery':'queueDelivery')+':'+c.id+':'+p.id,queued?'Pause':retry?'Retry demo':'Queue demo','outline mini')
+   return [brief(p.title,c.name+' · v'+p.revision),when(p.due),tag(row?.status||'Approved',retry?'s2':'s3'),h(row?.note||'Ready for rehearsal'),action]
+ }))
+ const recent=state.deliveries.filter(r=>inTeam(r)&&!activePost(r)).slice(0,10)
+ function activePost(r){return find(r.client)?.posts.some(p=>p.id===r.post&&p.revision===r.revision&&p.state==='approved')}
+ return block('Publishing rehearsal',detail('Queue an approved version to simulate delivery at its scheduled time. Client feedback or a revision stops it. Completed demos move out of the upcoming calendar. Nothing is sent to Meta.')+
+   (active.length?grid(['Approved post','Scheduled · IST','Status','Details','Action'],active):empty('No approved posts ready. Send a post to a client from Clients.')))+
+   (recent.length?block('Recent rehearsals',grid(['Post','Time · IST','Status','Details'],recent.map(r=>[
+     brief(r.title,clientName(r)+' · v'+r.revision),when(r.completed||r.due),tag(r.status,r.status==='Simulated'?'s3':'s2'),h(r.note)
+   ]))):'')
+}
 function issuesView(){
  const issues=state.plan.issues.filter(inTeam).sort((a,b)=>Number(!!a.resolved)-Number(!!b.resolved))
- return block('Publishing alerts',detail('Manage manual incidents and simulated delivery checks. Open the post to fix an elapsed schedule. The demo does not publish to Meta.')+
+ return deliveryView()+block('Publishing alerts',detail('Manage manual incidents and simulated delivery checks. Open the post to fix an elapsed schedule. The demo does not publish to Meta.')+
  grid(['Issue','Details','Owner','Status','Actions'],issues.map(r=>[
   brief(r.type,clientName(r)+(r.sample?' · Sample':'')),brief(r.title,r.resolved||r.date),h(person(r.owner)),tag(r.resolved?'Resolved':'Open',r.resolved?'s3':'s2'),
   `<div class="tools">${r.auto?'':planButton('incident',r.resolved?'Review':'Manage',r.id)}${r.post?btn('revise:'+r.client+':'+r.post,'Open post','outline mini'):''}</div>`
@@ -118,8 +137,14 @@ function checksView(){
  ['billing','Finance sign-off','Check invoice templates, corrections, part payments, receipts and exports.'],
  ['recovery','Data recovery','Test backup restoration, retention, access logs and incident response.']]
  const checks=state.plan.checks
- return block('Pilot checklist',detail('Track manual reviews for one brand and one billing cycle. Checking an item does not enable a service or validate a connection.')+grid(['Area','What to confirm','Last review','Action'],rows.map(([id,title,note])=>[h(title),h(note),checks[id]?when(checks[id]):tag('Pending','s1'),btn('checkReady:'+id,checks[id]?'Reopen':'Mark reviewed','outline mini')])))+
- block('Recent changes',detail('Latest 40 actions in this review workspace.')+grid(['Time · IST','Role','Action','Client'],state.plan.audit.map(r=>[when(r.at),h(r.actor),h(r.op.replace(/[A-Z]/g,l=>' '+l.toLowerCase())),h(find(r.brand)?.name||'—')])))
+ const activity=state.deliveries||[]
+ const overview=state.deliveries?block('Pilot activity',detail('Private review only. Account checks are manual and deliveries are simulated.')+
+  grid(['Client','Meta permissions','Ad data','Queued','Failed','Simulated'],clients().map(c=>{
+   const count=s=>activity.filter(r=>r.client===c.id&&r.status===s).length
+   return [h(c.name),tag(c.reporting.status,c.reporting.status==='Expired'?'s2':c.reporting.status==='Manually checked'?'s3':'s1'),h(reportOrigin(c.reporting)),count('Queued'),count('Failed'),count('Simulated')]
+  }))):''
+ return overview+block('Pilot checklist',detail('Track manual reviews for one brand and one billing cycle. Checking an item does not enable a service or validate a connection.')+grid(['Area','What to confirm','Last review','Action'],rows.map(([id,title,note])=>[h(title),h(note),checks[id]?when(checks[id]):tag('Pending','s1'),btn('checkReady:'+id,checks[id]?'Reopen':'Mark reviewed','outline mini')])))+
+ block('Recent changes',detail('Latest 40 actions in this review workspace.')+grid(['Time · IST','Changed by','Action','Client'],state.plan.audit.map(r=>[when(r.at),h(r.actor),h(r.op.replace(/[A-Z]/g,l=>' '+l.toLowerCase())),h(find(r.brand)?.name||'—')])))
 }
 function followClient(id){
  openForm('request',id)

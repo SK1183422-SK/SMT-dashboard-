@@ -16,6 +16,7 @@
     "@fontsource-variable/dm-sans": "6.0.0",
     "@fontsource-variable/manrope": "6.0.0",
     "miniflare": "5.20261216.0",
+    "otpauth": "9.6.0",
     "pdf-lib": "1.17.1"
   }
 }

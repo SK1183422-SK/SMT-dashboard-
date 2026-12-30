@@ -1,5 +1,6 @@
 import {randomUUID} from 'node:crypto'
 import {milestones,pacing,priorities,receivables,watchlist} from './insights.mjs'
+import {reportingStatus,updateChannels} from './channels.mjs'
 import {managerTools,founderTools,editPlan} from './planning.mjs'
 const day=86400000
 export const date=(offset=0)=>new Date(Date.now()+19800000+offset*day).toISOString().slice(0,10)
@@ -72,10 +73,10 @@ export function overview(snapshot,extra,role){
   const clients=w.clients.filter(c=>c.active).map(c=>{
     const b=state.brands[c.id],team=group(c.owner)
     const person=w.client_memberships.find(m=>m.client===c.id&&members[team].includes(m.staff))?.staff||leaders[team]
-    const mgr={posts:b.posts,ads:b.ads,budget:b.budget,bills:b.bills,projects:b.engagements,industry:c.industry,version:'1-'+state.version}
+    const mgr={mapping:extra.channels?.[c.id],posts:b.posts,ads:b.ads,budget:b.budget,bills:b.bills,projects:b.engagements,industry:c.industry,version:'1-'+state.version}
     const enabled=state.contacts.some(a=>a.id===c.id&&a.enabled)
     const visits=extra.visits.filter(v=>v.client===c.id&&new Date(v.at+19800000).toISOString().startsWith(month))
-    return {id:c.id,name:c.name,team,person,enabled,spend:sum(b.ads,'spend'),leads:sum(b.ads,'leads'),impressions:sum(b.ads,'impressions'),
+    return {id:c.id,name:c.name,team,person,enabled,reporting:reportingStatus(extra,c.id,today),spend:sum(b.ads,'spend'),leads:sum(b.ads,'leads'),impressions:sum(b.ads,'impressions'),
       ...(role==='manager'?mgr:{
         visits:visits.length,last:visits.at(-1)?.at||null,
         posts:b.posts.filter(p=>!['draft','published'].includes(p.state))
@@ -94,7 +95,7 @@ export function overview(snapshot,extra,role){
     const task=tasks.find(t=>t.id===request.id)
     return task?[{...request,owner:task.owner,stage:task.stage,due:task.due}]:[]
   })
-  const shared={today,month,version:extra.version,revision:extra.revision??extra.version,teams,clients,tasks,requests}
+  const shared={today,month,adjustments:extra.adjustments||[],version:extra.version,revision:extra.revision??extra.version,teams,clients,tasks,requests}
   shared.milestones=milestones(w.engagements,clients,today)
   if(role==='manager'){
     for(const c of clients)c.pace=pacing(c,today)
@@ -163,6 +164,25 @@ export async function change(api,extra,role,input,notify){
     }
     const c=view.clients.find(c=>c.id===input.brand)
     check(c,'Select an active client.')
+    if(op==='mapAccounts'||op==='importAds')return updateChannels(api,extra,c,view,input,notify)
+    if(op==='correctInvoice'){
+      const bill=c.bills.find(b=>b.id===input.id)
+      check(bill,'Select an invoice for this client.')
+      const {amount}=input,paid=sum(bill.receipts,'amount')
+      check(Number.isSafeInteger(amount)&&amount>0&&amount<1e12&&amount!==bill.amount,'Enter a different positive total.')
+      check(amount>=paid,'The corrected total cannot be below payments already received.')
+      const reason=line(input.reason,180)
+      const revision=(extra.adjustments||[]).filter(a=>a.invoice===bill.id).length+1
+      const entry={invoice:bill.id,client:c.id,title:bill.title,revision,reason,date:date(),before:bill.amount,amount}
+      await api.prepare([
+        ['UPDATE installments SET amount=? WHERE id=?',amount,bill.id],
+        ['INSERT INTO activity(client,actor,detail) VALUES(?,?,?)',c.id,'Manager','Corrected invoice '+bill.id+' · '+reason]
+      ],records=>{
+        extra.adjustments=[entry,...(extra.adjustments||[])]
+        return records
+      })
+      return
+    }
     if(['invoice','paid','create','revise','budget','ad'].includes(op)){
       if(op==='invoice')check(valid(input.due)&&input.due>=date()&&c.enabled,'Choose an invited client and a current or future due date.')
       if(op==='revise'){
@@ -171,6 +191,11 @@ export async function change(api,extra,role,input,notify){
         delete extra.planning.deadlines[key]
         try{await api.applyAction({...input,version:c.version},true)}
         catch(e){if(prior)extra.planning.deadlines[key]=prior;throw e}
+      }else if(op==='ad'&&extra.adImports?.[c.id]){
+        const batch=extra.adImports[c.id],prior=batch.manual
+        batch.manual=true
+        try{await api.applyAction({...input,version:c.version},true)}
+        catch(err){batch.manual=prior;throw err}
       }else await api.applyAction({...input,version:c.version},true)
       return
     }

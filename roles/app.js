@@ -36,7 +36,7 @@ function btn(action,html,cls='plain',label=''){
  if(publicView){
    const [op,id]=action.split(':')
    if(op==='revise')action=action.replace('revise:','inspect:')
-   if(['plan','assign','request','paid','create','invoice','followClient','discard','checkReady','remove'].includes(op)||
+   if(['plan','assign','request','paid','correctInvoice','create','invoice','followClient','discard','checkReady','remove'].includes(op)||
      (['task','ad','expense'].includes(op)&&!id)||
      (op==='tool'&&['logTime','direct','outcome','planned'].includes(id)))return ''
    if(op==='toggle')return `<span class="${cls}">${html}</span>`
@@ -160,6 +160,7 @@ function accounts(){
  <div class="tools">${manager?btn('assign:'+c.id,ic('assign',15)+' Assign','outline mini')+btn('invoice:'+c.id,'Invoice','outline mini'):
  btn('request:'+c.id,ic('plus',15)+' Raise request','outline mini')+(c.enabled?`<a href="${state.links.client}/?demo=${encodeURIComponent(c.id)}&preview=founder#billing" target="_blank" rel="noreferrer" class="outline mini invoice-link">Invoices ${ic('up',13)}</a>`:'')}</div></div>
  <div class="summary">${stat('Spend',money(c.spend))}${stat('Impressions',number(c.impressions))}${stat('Open tasks',state.tasks.filter(t=>t.client===c.id&&t.stage!=='Done').length)}</div>
+ ${c.reporting?.at?`<p class="note">${h(reportOrigin(c.reporting))}</p>`:''}
  ${requestRows(c)}
  <div class="head line"><b>Content calendar</b>${manager?btn('create:'+c.id,ic('plus',15)+' Schedule','link'):'<small>View only</small>'}</div>
  ${c.posts.filter(p=>p.state!=='published').map(p=>btn((manager?'revise:':'inspect:')+c.id+':'+p.id,`<span class="detail"><b>${h(p.title)}</b><small>${h(p.platform)} · ${when(p.due)}</small></span>${postStatus(p)}${ic('next')}`,'postrow')).join('')||empty('No scheduled posts.')}`,
@@ -170,14 +171,33 @@ function grid(cols,rows){
  return rows.length?`<div class="table"><table><thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr>${row.map((cell,i)=>`<td data-name="${h(cols[i])}">${cell}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:empty('No records in this view.')
 }
 const filters=(list)=>`<div class="filter">${list.map(x=>btn('filter:'+x,x,x===filter?'picked':'')).join('')}</div>`
+function reportOrigin(r){
+ return [r.warning,r.source,r.month||state.month,'INR',r.at?'Imported '+when(r.at)+' IST':''].filter(Boolean).join(' · ')
+}
+function accountSetup(list){
+ if(showcaseMode)return ''
+ return block('Meta account setup',detail('Match the Facebook Page, professional Instagram profile and ad account for each client. Use sample IDs and spreadsheet data for this review. Live Meta access is off.')+
+ grid(['Client','Permissions','Reporting source','Actions'],list.map(c=>{
+   const r=c.reporting
+   return [h(c.name),brief(r.status,c.mapping?'Expires '+pretty(c.mapping.expires,{month:'short',day:'numeric',year:'numeric'}):'No accounts yet'),
+     brief(r.source,[r.warning,r.month||state.month,'INR',r.at?when(r.at)+' IST':''].filter(Boolean).join(' · ')),
+     `<div class="tools">${btn('mapAccounts:'+c.id,c.mapping?'Edit accounts':'Map accounts','outline mini')}${r.status==='Manually checked'?btn('importAds:'+c.id,'Import results','outline mini'):''}</div>`]
+ })))
+}
 function campaigns(){
  const list=clients(),all=list.flatMap(c=>c.ads.map((a,i)=>({...a,c,i}))),rows=all.filter(a=>filter==='All'||filter===a.platform)
  const total=sum(rows,'spend'),leads=sum(rows,'leads')
  return `<section class="card summary">${stat('Meta spend',money(total),monthName(state.month))}${stat('Impressions',number(sum(rows,'impressions')))}${stat('Leads',leads)}${stat('Cost per lead',leads?money(Math.round(total/leads)):'—')}</section>`+
- block('Campaigns',grid(['Advertisement','Client','Team','Status','Spend','Impressions','Leads',''],rows.map(a=>[
+ accountSetup(list)+block('Campaigns',grid(['Advertisement','Client','Team','Status','Spend','Impressions','Leads',''],rows.map(a=>[
  `<b>${h(a.ad)}</b><small>${a.platform}</small>`,h(a.c.name),tag(unit(a.c.team).name,a.c.team),tag(a.status,a.status==='Active'?'s3':''),money(a.spend),number(a.impressions),number(a.leads),btn('ad:'+a.c.id+':'+a.i,ic('edit'),'plain','Edit '+a.ad)
  ])),filters(['All',...new Set(all.map(a=>a.platform))]))+
  block('Monthly budgets',grid(['Client','Budget','Spent','Budget left','Prepaid funds',''],list.map(c=>[h(c.name),money(c.budget.agreed),money(c.spend),money(c.budget.agreed-c.spend),c.budget.prepaid==null?'Unverified':money(c.budget.prepaid),btn('budget:'+c.id,'Edit budget '+ic('up',15),'link')])),btn('ad',ic('plus',15)+' Add ad','outline mini'))
+}
+function invoiceHistory(){
+ const rows=state.adjustments.filter(r=>manager?inTeam(r):r.date.startsWith(period))
+ return rows.length?block('Invoice corrections',grid(['Date','Client','Invoice','Previous total','Corrected total','Reason'],rows.map(r=>[
+   pretty(r.date),h(find(r.client)?.name),brief(r.title,r.invoice+' · Revision '+r.revision),money(r.before),money(r.amount),h(r.reason)
+ ]))):''
 }
 function billing(){
  const bills=clients().flatMap(c=>c.bills.map(b=>({...b,c}))).sort((a,b)=>a.due.localeCompare(b.due))
@@ -187,7 +207,7 @@ function billing(){
  block('Invoices',grid(['Client','Invoice','Due date','Amount','Balance','Status',''],rows.map(b=>[
  h(b.c.name),`<b>${h(b.title)}</b><small>${h(b.service)}</small>`,pretty(b.due,{month:'short',day:'numeric',year:'numeric'}),money(b.amount),money(balance(b)),
  balance(b)?tag(balance(b)<b.amount?'Partly paid':b.due<state.today?'Overdue':'Due','s2'):tag('Paid','s3'),
- balance(b)?btn('paid:'+b.c.id+':'+b.id,'Record payment','outline mini'):'✓'])),filters(['All','Outstanding','Paid']))
+ `<div class="tools">${balance(b)?btn('paid:'+b.c.id+':'+b.id,'Record payment','outline mini'):''}${btn('correctInvoice:'+b.c.id+':'+b.id,'Correct total','outline mini')}</div>`])),filters(['All','Outstanding','Paid']))+invoiceHistory()
 }
 
 function teamReport(detail=false){
@@ -248,7 +268,7 @@ function finance(){
  return `<section class="summary card">${stat('Fees collected',money(m.income))}${stat('Expenses',money(m.spend))}${stat('Net cash flow',money(m.income-m.spend))}${stat('Unpaid today',money(state.outstanding))}</section>`+
  (m.archived?block('Archived sample',`<p class="note">Only monthly totals are available for this sample month. Choose ${monthName(state.month)} for individual payments and expenses.</p>`):block('Agency payments',grid(['Client','Invoice','Received','Amount'],income.map(r=>[h(r.client),h(r.title),pretty(r.date),money(r.amount)]))+
  '<p class="note">Fees are counted when payments are received. Client Meta spend is separate from agency expenses.</p>')+
- block('Expense ledger',grid(['Description','Category','Paid','Amount',''],out.map(e=>[h(e.title),e.category,pretty(e.date),money(e.amount),btn('expense:'+e.id,ic('edit')+' Edit','outline mini')]))))
+ block('Expense ledger',grid(['Description','Category','Paid','Amount',''],out.map(e=>[h(e.title),e.category,pretty(e.date),money(e.amount),btn('expense:'+e.id,ic('edit')+' Edit','outline mini')]))))+invoiceHistory()
 }
 
 
@@ -296,7 +316,7 @@ const dateInput=d=>input('due',d,'date')
 const longText=(name,text,limit)=>`<textarea name="${name}" required maxlength="${limit}">${h(text)}</textarea>`
 const films=id=>id==='oak'?[['weave','Handwoven reel'],['linen','Linen photo'],['studio','Studio photo']]:[['coffee','Coffee reel'],['brew','Coffee photo']]
 const projectOptions=c=>c.projects.map(e=>[e.id,e.title])
-const modalNames={request:'Raise request',assign:'Assign client',task:'New task',invoice:'Send invoice',paid:'Record payment',revise:'Review content',create:'Schedule content',budget:'Edit budget',ad:'Campaign details',expense:'Add expense'}
+const modalNames={mapAccounts:'Map Meta accounts',importAds:'Import campaign results',request:'Raise request',assign:'Assign client',task:'New task',invoice:'Send invoice',correctInvoice:'Correct invoice total',paid:'Record payment',revise:'Review content',create:'Schedule content',budget:'Edit budget',ad:'Campaign details',expense:'Add expense'}
 const requestOptions=c=>[['','General request'],...c.posts.map(p=>[p.id,p.title])]
 const recipient=c=>'To '+person(unit(c.team).lead)+' · '+unit(c.team).name
 function inspectPost(id,postId){
@@ -362,6 +382,13 @@ function openForm(op,id,i){
      field('Agency fee (₹)',amount('amount'))+field('Due date',input('due',state.today,'date','min="'+state.today+'"'))
    warn='The invoice appears in this client’s Billing tab. No email is sent in the demo.'
    send='Send to client portal'
+ }else if(op==='correctInvoice'){
+   currentItem=i
+   const b=c.bills.find(row=>row.id===i)
+   fields=`<div class="full"><b>${h(c.name)} · ${h(b.title)}</b><p>Current total ${money(b.amount)} · Received ${money(sum(b.receipts,'amount'))}</p></div>`+
+     field('New invoice total (₹)',amount('amount',b.amount),true)+field('Reason shown to the client',longText('reason','',180),true)
+   warn='The client will see the revised total and reason. Existing payments and receipt references stay unchanged.'
+   send='Save correction'
  }else if(op==='paid'){
    currentItem=i
    const b=c.bills.find(b=>b.id===i)
@@ -381,8 +408,25 @@ function openForm(op,id,i){
      field('Creative',select('art',films(c.id),art))+
      field('Schedule in IST',input('due',due,'datetime-local'),true)+field('Caption',longText('caption',post?.caption,1500),true)+
      (post?field('Reply to client',longText('message','',800),true):'')
-   warn=post?'The updated post will wait for client approval.':'Visible in the client calendar. Publishing is simulated.'
-   send=post?'Send revision':'Schedule post'
+   warn=post?'The updated post will wait for client approval.':'The client can approve this version or request changes. Queue a rehearsal in Planning after approval.'
+   send=post?'Send revision':'Send for approval'
+ }else if(op==='mapAccounts'){
+   const m=c.mapping||{}
+   const ref=(name,label)=>field(label,input(name,m[name]||'','text','inputmode="numeric" pattern="[1-9][0-9]{3,24}" maxlength="25" autocomplete="off"'),true)
+   fields=`<b class="full">${h(c.name)}</b>`+ref('page','Facebook Page ID')+ref('instagram','Instagram professional account ID')+ref('account','Ad account ID (digits only)')+
+     field('Permissions',select('permission',[['pending','Needs review'],['checked','Manually checked']],m.permission))+
+     field('Permission expiry',input('expires',m.expires||'','date'))
+   warn='Use fictional IDs only. Mark checked after matching all three assets to this brand. This stores the mapping without signing in to Meta.'
+   send='Save accounts'
+ }else if(op==='importAds'){
+   const sample=[c.mapping.account,state.month,'INR'].join('\t')+'\nLaunch Reel\tInstagram\tActive\t1250.50\t8500\t24\nWeekend offer\tFacebook\tPaused\t375\t2300\t8'
+   fields=`<b class="full">${h(c.name)} · ${state.month} · INR</b>
+    <p class="full note">Paste spreadsheet cells separated by tabs. Start with ad account ID, month and currency. On each following row, enter campaign, platform, status, spend in rupees, impressions and leads.</p>`+
+    field('Campaign rows',`<textarea name="rows" rows="6" required maxlength="8000" spellcheck="false" placeholder="${h(sample)}"></textarea>`,true)+
+    `<div class="full">${btn('sampleRows','Use example rows','outline mini')}</div>`+
+    `<label class="full import-confirm"><input type="checkbox" required name="confirm"> Replace the current ${c.ads.length} ads for ${h(c.name)}</label>`
+   warn='This replaces this client’s campaign totals and clears unverified prepaid funds. Use sample data only. No ads are changed on Meta.'
+   send='Import results'
  }else if(op==='budget'){
    fields=`<b class="full">${h(c.name)}</b>`+field('Monthly budget (₹)',input('agreed',c.budget.agreed/100,'number','min="0" step=".01"'))+
      field('Prepaid (₹, optional)',`<input type="number" name="prepaid" min="0" step=".01" value="${c.budget.prepaid==null?'':c.budget.prepaid/100}">`)
@@ -424,7 +468,7 @@ async function save(payload){
    if(payload.op==='assign'&&team!=='all')team=payload.team
    pending=false
    await refresh(true)
-   showToast(({request:'Request sent to the assigned manager',invoice:'Invoice sent to the client portal',paid:'Payment recorded and receipt issued',task:'Task saved',assign:'Client and open tasks reassigned',create:'Post scheduled',revise:'Revision sent for approval',expense:'Expense saved',remove:'Expense removed'})[payload.op]||'Changes saved')
+   showToast(({request:'Request sent to the assigned manager',invoice:'Invoice sent to the client portal',correctInvoice:'Invoice corrected in all three dashboards',importAds:'Campaign results imported',mapAccounts:'Account mapping saved',paid:'Payment recorded and receipt issued',task:'Task saved',assign:'Client and open tasks reassigned',queueDelivery:'Rehearsal queued',holdDelivery:'Rehearsal paused',create:'Post sent for approval',revise:'Revision sent for approval',expense:'Expense saved',remove:'Expense removed'})[payload.op]||'Changes saved')
  }catch(err){
    if(modal.open)modal.querySelector('.error').textContent=err.message
    else showToast(err.message)
@@ -484,6 +528,16 @@ document.addEventListener('click',e=>{
  else if(op==='toolTab'){
    planningTab=+id
    if(page===6)render(false);else go(6)
+ }
+ else if(op==='sampleRows'){
+   const area=modal.querySelector('[name="rows"]')
+   area.value=area.placeholder
+   area.focus()
+ }
+ else if(op==='access'&&state.access)openAccess(id,index)
+ else if(op==='queueDelivery'||op==='holdDelivery'){
+   const p=find(id)?.posts.find(p=>p.id===index)
+   if(p)save({op,brand:id,id:index,version:state.revision,revision:p.revision})
  }
  else if(op==='tool')toolForm(id,index)
  else if(op==='followClient')followClient(id)

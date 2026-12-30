@@ -1,3 +1,4 @@
+import {reportingStatus} from './channels.mjs'
 import {randomUUID} from 'node:crypto'
 
 // Dates in reports and deadlines use Indian Standard Time. Currency is integer paise.
@@ -48,7 +49,9 @@ export function clientTools(extra,view,now=Date.now()){
   id:p.id,title:p.title,due:p.due,revision:p.revision,
   status:p.due<=now?'New date needed':p.due-now<=86400000?'Approval due within 24h':'Revision ready'
  }))
- return {reminders,report:summaryFor(extra,view.id,month),stamp:extra.revision+'-'+today+'-'+reminders.map(r=>r.status).join(',')}
+ const adjustments=(extra.adjustments||[]).filter(a=>a.client===view.id&&view.bills?.some(b=>b.id===a.invoice))
+ const simulations=(extra.deliveries||[]).filter(r=>r.client===view.id&&r.status==='Simulated').slice(0,8).map(({title,revision,completed})=>({title,revision,completed}))
+ return {reminders,adjustments,simulations,reporting:reportingStatus(extra,view.id,today),report:summaryFor(extra,view.id,month),stamp:extra.revision+'-'+today+'-'+reminders.map(r=>r.status).join(',')}
 }
 export function managerTools(view,extra,queue,now=Date.now()){
  const p=planStore(extra),end=plusDays(view.today,6)
@@ -72,9 +75,16 @@ export function managerTools(view,extra,queue,now=Date.now()){
  for(const c of view.clients){
   const mapped=view.teams.find(t=>t.id===c.team)?.people||[]
   for(const issue of issues.filter(i=>i.client===c.id))if(!mapped.some(o=>o.id===issue.owner))issue.owner=c.person
+  if(c.reporting?.status==='Expired')issues.push({id:'permissions-'+c.id,auto:true,client:c.id,owner:c.person,type:issueTypes[2],title:'Review Meta account permissions in Meta ads',date:c.mapping.expires})
   c.report=summaryFor(extra,c.id,view.month)
   for(const post of c.posts){
    if(['published','draft','changes'].includes(post.state))continue
+    const delivery=extra.deliveries?.find(r=>r.client===c.id&&r.post===post.id&&r.revision===post.revision)
+    if(delivery?.status==='Failed'){
+     issues.push({id:'rehearsal-'+post.id,auto:true,client:c.id,owner:c.person,post:post.id,type:issueTypes[0],title:post.title+' · '+delivery.note,date:localDay(post.due)})
+     continue
+    }
+    if(delivery?.status==='Queued')continue
    if(!post.art||post.due<=now){
     const type=!post.art?issueTypes[1]:issueTypes[0]
     if(!issues.some(i=>!i.resolved&&i.client===c.id&&i.post===post.id&&i.type===type))issues.push({

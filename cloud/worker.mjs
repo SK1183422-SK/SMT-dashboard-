@@ -15,7 +15,7 @@ const html=value=>new Response(value,{headers:{'Content-Type':'text/html; charse
 const portal=(id='',preview=false)=>html(portalHtml.replace('__BRAND__',id).replace('__PREVIEW__',preview?'yes':'no'))
 const entry=()=>portal()
 function route(path){
- const m=path.match(/^\/(manager|founder)\/(preview\/)?(view|change|client-action|logout)?$/)
+ const m=path.match(/^\/(manager|founder)\/(preview\/)?(view|change|client-action|people|logout)?$/)
  if(m)return {id:m[1],preview:!!m[2],op:m[3]||''}
  const c=path.match(/^\/client\/(oak|drift|cove|moss)\/(client-action)?$/)
  return c?{id:c[1],preview:false,op:c[2]||''}:null
@@ -48,6 +48,7 @@ export class Studio extends DurableObject {
    this.db=ctx.storage.sql
    this.clients=new Map()
    this.db.exec('CREATE TABLE IF NOT EXISTS studio_sessions (token TEXT PRIMARY KEY, audience TEXT NOT NULL, expires INTEGER NOT NULL)')
+   accessTables(this.db)
    this.db.exec('CREATE TABLE IF NOT EXISTS studio_state (id INTEGER PRIMARY KEY, state TEXT NOT NULL, extra TEXT NOT NULL)')
  }
  async load(){
@@ -80,11 +81,12 @@ export class Studio extends DurableObject {
    extra.version++
    if(!id)extra.revision=extra.version
    const {state}=this.api.snapshot()
+   holdChanged(extra,state)
    adSnapshot(state,extra)
    for(const task of state.tasks)if(task.done)extra.completed[task.id]??=date()
    this.db.exec('INSERT OR REPLACE INTO studio_state (id,state,extra) VALUES(1,?,?)',JSON.stringify(state),JSON.stringify(extra))
  }
- async enter(key){
+ async enter(key,otp){
    if(typeof key!=='string'||key.length!==32)return error('Check your private review key.',403)
    const hashes=JSON.parse(this.env.REVIEW_HASHES)
    const digest=await sha(key)
@@ -93,7 +95,11 @@ export class Studio extends DurableObject {
      const stored=Uint8Array.from(hashes[name].match(/../g),x=>parseInt(x,16))
      if(crypto.subtle.timingSafeEqual(digest,stored))id=name
    }
-   if(!id)return error('Check your private review key.',403)
+   if(!id)return personalLogin(this,toHex(digest),otp)
+   if(this.db.exec('SELECT 1 FROM studio_paused WHERE audience=?',id).toArray().length)return error('This shared key is paused. Request a personal code.',403)
+   return this.issueSession(id)
+ }
+ async issueSession(id,person){
    await this.load()
    if(brands.includes(id)){
      if(!this.api.snapshot().state.contacts.some(c=>c.id===id&&c.enabled))return expired()
@@ -102,6 +108,7 @@ export class Studio extends DurableObject {
    const token=secret(),hash=toHex(await sha(token))
    this.db.exec('DELETE FROM studio_sessions WHERE expires<=?',Date.now())
    this.db.exec('INSERT INTO studio_sessions VALUES (?,?,?)',hash,id,Date.now()+28800000)
+   if(person)this.db.exec('INSERT INTO studio_identity VALUES (?,?)',hash,person)
    return json({path:home(id)},200,{'Set-Cookie':cookie(id,token)})
  }
  async validate(header,id){
@@ -125,6 +132,7 @@ export class Studio extends DurableObject {
    })
  }
  async showcaseEdit(role,input){
+   if(['mapAccounts','importAds','queueDelivery','holdDelivery'].includes(input.op))return error('Use the private review for account setup.',403)
    return this.ctx.blockConcurrencyWhile(async()=>{
      if(!roles.includes(role))return error('Unavailable.',403)
      await this.load()
@@ -147,7 +155,7 @@ export class Studio extends DurableObject {
    }
    return false
  }
- async clientAction(id,preview,input,showcase=false){
+ async clientAction(id,preview,input,showcase=false,email){
    // Never accept a browser-supplied identity, login ticket or preview mode.
    if(!brands.includes(id)||!['view','feedback','approve'].includes(input.op))return error('Unavailable.',403)
    if(preview&&input.op!=='view')return error('This preview is read-only.',403)
@@ -163,13 +171,14 @@ export class Studio extends DurableObject {
    }
    const {op,id:post,version,message,mark}=input
    const apply=()=>this.api.action({op,id:post,version,message,mark,session:this.clients.get(key)})
-   const result=op==='view'?await apply():await this.audited('client',op,id,apply)
+   const result=op==='view'?await apply():await this.audited(email||'client',op,id,apply)
    if(op==='view'){
      const media={}
      for(const p of result.posts.flatMap(p=>[p,...(p.versions||[])]))for(const ext of ['.png','.webm']){
        const file=p.art+ext,path='/preview/'+file
        if(Object.hasOwn(manifest,path))media[file]=(showcase?'/demo':'')+path
      }
+     if(email)result.email=email
      result.media=media
      result.tools=clientTools(this.extra,result)
    }
@@ -177,7 +186,7 @@ export class Studio extends DurableObject {
  }
  async handle(url,header,input){
    const u=new URL(url),path=u.pathname
-   if(path==='/enter'&&input)return this.enter(input.key)
+   if(path==='/enter'&&input)return this.enter(input.key,input.otp)
    const match=route(path)
    if(!match)return error('Not found.',404)
    const {id,op,preview}=match
@@ -190,24 +199,34 @@ export class Studio extends DurableObject {
    const staff=roles.includes(id)
    const client=preview?u.searchParams.get('demo'):id
    await this.load()
+   const email=identity(this.db,hash)
+   const owner=id==='founder'&&!email&&!preview
+   if(op==='people'&&input)return owner?changeAccess(this,input):error('Only the workspace owner can manage access.',403)
    if(preview||!staff){
      if(!brands.includes(client))return error('Select a client from your dashboard.',400)
      if(!input&&!op)return portal(client,preview)
-     if(op==='client-action'&&input)return this.clientAction(client,preview,input)
+     if(op==='client-action'&&input)return this.clientAction(client,preview,input,false,preview?undefined:email)
    }else{
      if(!input&&!op)return html(staffHtml.replaceAll('__ROLE__',id))
      if(!input&&op==='view'){
        const minute=Math.floor(Date.now()/60000)
        if(u.searchParams.get('v')===String(this.extra.version)&&u.searchParams.get('day')===date()&&u.searchParams.get('minute')===String(minute))return json({unchanged:true})
        const links={client:'/'+id+'/preview',manager:'/manager/',founder:'/founder/'}
-       return json({...overview(this.api.snapshot(),this.extra,id),links,minute})
+       return json({...overview(this.api.snapshot(),this.extra,id),links,minute,deliveries:this.extra.deliveries||[],access:owner?directory(this.db):undefined})
      }
      if(input&&op==='change'){
-       await this.audited(id,input.op,input.brand,()=>change(this.api,this.extra,id,input,()=>this.notify()))
+       await this.audited(email||id,input.op,input.brand,()=>id==='manager'&&['queueDelivery','holdDelivery'].includes(input.op)?
+         editDelivery(this,input):change(this.api,this.extra,id,input,()=>this.notify()))
        return json({ok:true})
      }
    }
    return error('Unavailable.',405)
+ }
+ async alarm(){
+   await this.ctx.blockConcurrencyWhile(async()=>{
+     await this.load()
+     await rehearseDue(this)
+   })
  }
  async dispatch(url,header,payload){
    return this.ctx.blockConcurrencyWhile(async()=>{
